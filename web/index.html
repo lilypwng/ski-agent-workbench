@@ -1,0 +1,2742 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>北美滑雪研究所｜运营与代理增长工作台 V4.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'sans-serif'],
+          },
+          colors: {
+            alpine: {
+              50: '#f0f9ff',
+              100: '#e0f2fe',
+              200: '#bae6fd',
+              500: '#0ea5e9',
+              600: '#0284c7',
+              700: '#0369a1',
+              900: '#0c4a6e',
+            },
+            xhs: {
+              50: '#fff1f2',
+              100: '#ffe4e6',
+              500: '#f43f5e',
+              600: '#e11d48',
+              700: '#be123c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .line-clamp-5 {
+      display: -webkit-box;
+      -webkit-line-clamp: 5;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== TOP HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-2xs">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-br from-alpine-600 to-sky-500 text-white flex items-center justify-center shadow-sm shrink-0">
+          <i data-lucide="mountain-snow" class="w-4 h-4 sm:w-5 sm:h-5"></i>
+        </div>
+        <div class="truncate">
+          <div class="flex items-center gap-1.5">
+            <h1 class="font-bold text-slate-900 text-sm sm:text-base truncate">🏔️ 北美滑雪研究所｜运营与代理增长工作台</h1>
+            <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">V4.0 多人实时同步版</span>
+          </div>
+          <div class="flex items-center gap-2 text-[11px] text-slate-500">
+            <span class="flex items-center gap-1">
+              <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              <span id="sync-text">连接服务器中...</span>
+            </span>
+            <span id="online-count-pill" class="hidden sm:inline text-slate-400">· 1 人在线</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button onclick="openAgentModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition" title="切换当前身份/代理昵称">
+          <i data-lucide="user-check" class="w-3.5 h-3.5 text-alpine-600"></i>
+          <span id="agent-name-display" class="max-w-[68px] sm:max-w-[96px] truncate">主理人</span>
+        </button>
+
+        <button onclick="openSettingsModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition" title="API密钥与入库接口设置">
+          <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-600"></i>
+          <span class="hidden md:inline">API配置</span>
+        </button>
+
+        <button onclick="openCoverMaker()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-xhs-50 text-xhs-700 border border-xhs-200 text-xs font-semibold shadow-2xs transition">
+          <i data-lucide="image" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">🖼️ 原生红框封面工坊</span>
+          <span class="sm:hidden">封面工坊</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 7-Tab Navigation -->
+    <div class="border-t border-slate-100 bg-white">
+      <div class="max-w-6xl mx-auto px-2 sm:px-6 flex items-center gap-1 overflow-x-auto no-scrollbar py-1.5">
+        <button onclick="switchTab('xhs')" data-tab="xhs" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>📕 小红书自取区</span>
+          <span id="badge-xhs" class="px-1.5 py-0.2 text-[10px] rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+        <button onclick="switchTab('xianyu')" data-tab="xianyu" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>🐟 闲鱼自取区</span>
+          <span id="badge-xianyu" class="px-1.5 py-0.2 text-[10px] rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
+        <button onclick="switchTab('importer')" data-tab="importer" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>📥 定时任务与情报池</span>
+        </button>
+        <button onclick="switchTab('products')" data-tab="products" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>📦 产品库与合规红线</span>
+        </button>
+        <button onclick="switchTab('viral')" data-tab="viral" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>🔥 爆款分析与复盘</span>
+        </button>
+        <button onclick="switchTab('scripts')" data-tab="scripts" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>💬 销售话术区</span>
+        </button>
+        <button onclick="switchTab('sop')" data-tab="sop" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>📘 代理商 SOP 手册</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN CONTENT ==================== -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-6 pb-20">
+
+    <!-- ==================== TAB 1: 小红书自取区 ==================== -->
+    <section id="view-xhs" class="space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-2xs space-y-3">
+        <!-- Search & Sort & Create -->
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="xhs-search" type="text" oninput="renderXhs()" placeholder="搜索标题、正文、雪场（如 Vail / Whistler / Tahoe）..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-alpine-500 focus:bg-white transition" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleXhsSort()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-alpine-700 bg-alpine-50 hover:bg-alpine-100 border border-alpine-200 rounded-xl transition whitespace-nowrap">
+              <i data-lucide="arrow-down-wide-narrow" class="w-4 h-4"></i>
+              <span id="xhs-sort-label">日期降序 (最新)</span>
+            </button>
+            <button onclick="openPostModal('xhs')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-xhs-600 hover:bg-xhs-700 rounded-xl shadow-xs transition whitespace-nowrap">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>手动新建小红书帖子</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Claim Status Bar + 3-Level Toggle -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button onclick="setXhsFilter('claim', '全部')" data-xhs-claim="全部" class="xhs-claim-pill">全部状态</button>
+            <button onclick="setXhsFilter('claim', 'available')" data-xhs-claim="available" class="xhs-claim-pill">🟢 仅看可自取</button>
+            <button onclick="setXhsFilter('claim', 'claimed')" data-xhs-claim="claimed" class="xhs-claim-pill">🔒 仅看已被取走</button>
+          </div>
+          <button onclick="toggleXhsAdvancedFilters()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-medium text-alpine-700 bg-alpine-50 hover:bg-alpine-100 transition">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+            <span id="xhs-filter-toggle-text">收起三级筛选</span>
+          </button>
+        </div>
+
+        <!-- 3-Level Filter Bar: 雪卡 -> 雪场 P1/P2/P3 -> 4类内容 + 产品内部标签 -->
+        <div id="xhs-advanced-filters" class="space-y-2.5 pt-2 border-t border-slate-100 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-slate-400 font-semibold w-16 shrink-0">1级·雪卡</span>
+            <button onclick="setXhsFilter('pass', '全部')" data-xhs-pass="全部" class="xhs-pass-pill">全部雪卡</button>
+            <button onclick="setXhsFilter('pass', 'Epic Pass')" data-xhs-pass="Epic Pass" class="xhs-pass-pill">Epic Pass</button>
+            <button onclick="setXhsFilter('pass', 'Ikon Pass')" data-xhs-pass="Ikon Pass" class="xhs-pass-pill">Ikon Pass</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-slate-400 font-semibold w-16 shrink-0">2级·雪场</span>
+            <button onclick="setXhsFilter('tier', '全部')" data-xhs-tier="全部" class="xhs-tier-pill">全部层级</button>
+            <button onclick="setXhsFilter('tier', 'P1')" data-xhs-tier="P1" class="xhs-tier-pill">P1 核心6家</button>
+            <button onclick="setXhsFilter('tier', 'P2')" data-xhs-tier="P2" class="xhs-tier-pill">P2 重点5家</button>
+            <button onclick="setXhsFilter('tier', 'P3')" data-xhs-tier="P3" class="xhs-tier-pill">P3 其他</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-slate-400 font-semibold w-16 shrink-0">3级·内容</span>
+            <button onclick="setXhsFilter('category', '全部')" data-xhs-cat="全部" class="xhs-cat-pill">全部4类</button>
+            <button onclick="setXhsFilter('category', '政策与票务')" data-xhs-cat="政策与票务" class="xhs-cat-pill">政策与票务</button>
+            <button onclick="setXhsFilter('category', '酒店与套餐')" data-xhs-cat="酒店与套餐" class="xhs-cat-pill">酒店与套餐</button>
+            <button onclick="setXhsFilter('category', '每日雪况')" data-xhs-cat="每日雪况" class="xhs-cat-pill">每日雪况</button>
+            <button onclick="setXhsFilter('category', '攻略种草')" data-xhs-cat="攻略种草" class="xhs-cat-pill">攻略种草</button>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-slate-400 font-semibold w-16 shrink-0">内部标签</span>
+            <button onclick="setXhsFilter('product', '全部')" data-xhs-prod="全部" class="xhs-prod-pill">全部产品</button>
+            <button onclick="setXhsFilter('product', 'C')" data-xhs-prod="C" class="xhs-prod-pill">C 亲友票</button>
+            <button onclick="setXhsFilter('product', 'B')" data-xhs-prod="B" class="xhs-prod-pill">B 渠道雪票</button>
+            <button onclick="setXhsFilter('product', 'A')" data-xhs-prod="A" class="xhs-prod-pill">A 酒店</button>
+            <button onclick="setXhsFilter('product', 'D')" data-xhs-prod="D" class="xhs-prod-pill">D 酒票套餐</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- XHS Cards -->
+      <div id="xhs-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 2: 闲鱼自取区 ==================== -->
+    <section id="view-xianyu" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-2xs space-y-3">
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <div class="relative flex-1">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input id="xy-search" type="text" oninput="renderXianyu()" placeholder="搜索闲鱼商品标题、雪场（如 Vail / Tahoe / Whistler）..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-alpine-500 focus:bg-white transition" />
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleXySort()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-alpine-700 bg-alpine-50 hover:bg-alpine-100 border border-alpine-200 rounded-xl transition whitespace-nowrap">
+              <i data-lucide="arrow-down-wide-narrow" class="w-4 h-4"></i>
+              <span id="xy-sort-label">日期降序 (最新)</span>
+            </button>
+            <button onclick="openPostModal('xianyu')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-xl shadow-xs transition whitespace-nowrap">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>手动新建闲鱼文案</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-100">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            <button onclick="setXyFilter('claim', '全部')" data-xy-claim="全部" class="xy-claim-pill">全部状态</button>
+            <button onclick="setXyFilter('claim', 'available')" data-xy-claim="available" class="xy-claim-pill">🟢 仅看可上架</button>
+            <button onclick="setXyFilter('claim', 'claimed')" data-xy-claim="claimed" class="xy-claim-pill">🔒 仅看已被认领</button>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <select id="xy-tier-filter" onchange="renderXianyu()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="全部">全部雪场层级</option>
+              <option value="P1">P1 核心6家</option>
+              <option value="P2">P2 重点5家</option>
+              <option value="P3">P3 其他</option>
+            </select>
+            <select id="xy-prod-filter" onchange="renderXianyu()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
+              <option value="全部">全部产品标签</option>
+              <option value="C">C 亲友票</option>
+              <option value="B">B 渠道雪票</option>
+              <option value="A">A 酒店</option>
+              <option value="D">D 酒票套餐</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Xianyu Cards -->
+      <div id="xy-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ==================== TAB 3: 定时任务与情报池 (V3.6 DUAL-MODE + BATCH API) ==================== -->
+    <section id="view-importer" class="hidden space-y-5">
+      <!-- Mode Switcher Header -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-2 shadow-2xs flex flex-col sm:flex-row gap-2">
+        <button onclick="switchImporterMode('direct')" id="mode-btn-direct" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 bg-slate-900 text-white shadow-xs">
+          <span>⚡ 零改写直通入库（保留 Neon/Carbon 原文）</span>
+        </button>
+        <button onclick="switchImporterMode('ai')" id="mode-btn-ai" class="flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 text-slate-600 hover:bg-slate-100">
+          <span>✨ AI 智能仿写生成（范文锚点 + 智能模型回退）</span>
+        </button>
+      </div>
+
+      <!-- ==================== MODE A: ⚡ 零改写直通入库 ==================== -->
+      <div id="importer-mode-direct" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
+        <div class="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 text-xs text-emerald-900 leading-relaxed flex items-start gap-2.5">
+          <i data-lucide="zap" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+          <div>
+            <b>零改写直通机制：</b>把你在 Gemini 4 Neon / Carbon 对话或每日定时任务里已经写好的高水准成稿粘贴进来，系统<b>绝不改写你的任何原话</b>，仅做字段拆分（标题、正文、主图建议、雪场与产品标签）与合规扫描，审核后一键同步上架小红书 / 闲鱼自取区。
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div>
+            <label class="block text-slate-500 font-medium mb-1">入库目标分区</label>
+            <select id="dir-target" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+              <option value="auto">自动识别（支持小红书 + 闲鱼同步拆分）</option>
+              <option value="xhs">仅入库小红书自取区</option>
+              <option value="xianyu">仅入库闲鱼自取区</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-500 font-medium mb-1">默认雪场（未识别时兜底）</label>
+            <input id="dir-resort" type="text" placeholder="如 Vail / Whistler / Tahoe" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-slate-500 font-medium mb-1">默认内部产品标签</label>
+            <input id="dir-prod" type="text" value="C" placeholder="仅内部: A+D / B+C / C" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl" />
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-slate-700">粘贴 Neon / Carbon 成稿（支持用 --- 分隔多篇，自动识别【标题】【正文】【主图建议】）</label>
+            <button onclick="fillDirectDemo()" class="text-xs font-medium text-alpine-600 hover:text-alpine-700 hover:underline">📋 填入示范成稿测试</button>
+          </div>
+          <textarea id="dir-raw-text" rows="8" placeholder="直接粘贴你在 Gemini 对话或定时任务中生成的完整文案..." class="w-full p-3.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2">
+          <button onclick="runLocalDirectParse()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            <i data-lucide="zap" class="w-4 h-4"></i>
+            <span>⚡ 本地极速零改写解析（零 API 延迟）</span>
+          </button>
+          <button onclick="runAiDirectParse()" id="btn-ai-direct" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            <i data-lucide="brain-circuit" class="w-4 h-4"></i>
+            <span>🧠 AI 结构化零改写拆解（一字不改）</span>
+          </button>
+        </div>
+
+        <!-- Direct Import Preview Stage -->
+        <div id="direct-preview-stage" class="hidden pt-4 border-t border-slate-200 space-y-4"></div>
+      </div>
+
+      <!-- ==================== MODE B: ✨ AI 智能仿写生成（范文锚点 + 智能模型回退） ==================== -->
+      <div id="importer-mode-ai" class="hidden space-y-4">
+        <!-- 1. Smart Model Fallback Chain -->
+        <div class="bg-white rounded-2xl border border-alpine-200 p-4 shadow-2xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-900">🛡️ 智能模型回退链（优先高文笔 Pro，异常自动平滑回退）</span>
+            </div>
+            <span id="model-hit-pill" class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">就绪：等待生成</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+            <div class="p-2.5 rounded-xl bg-alpine-50/70 border border-alpine-200">
+              <label class="block text-[11px] font-semibold text-alpine-800 mb-1">优先级 1（主力高文笔模型）</label>
+              <select id="fb-model-1" onchange="saveModelConfig()" class="w-full px-2 py-1.5 bg-white border border-alpine-200 rounded-lg font-mono text-xs">
+                <option value="gemini-2.5-pro">gemini-2.5-pro</option>
+                <option value="gemini-3-pro-preview">gemini-3-pro-preview</option>
+              </select>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">优先级 2（自动容错回退 1）</label>
+              <select id="fb-model-2" onchange="saveModelConfig()" class="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-mono text-xs">
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+              </select>
+            </div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">优先级 3（最终兜底模型）</label>
+              <select id="fb-model-3" onchange="saveModelConfig()" class="w-full px-2 py-1.5 bg-white border border-slate-200 rounded-lg font-mono text-xs">
+                <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+                <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Few-Shot Reference Anchors Library -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="px-4 sm:px-5 py-3.5 bg-amber-50/60 border-b border-amber-100 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-sm sm:text-base font-bold text-slate-900">📌 范文锚点库（Few-Shot 标杆注入）</span>
+              <span id="anchors-count-badge" class="px-2 py-0.5 text-[10px] font-semibold rounded bg-amber-100 text-amber-800">已启用 2 篇</span>
+            </div>
+            <button onclick="addNewAnchor()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>新增范文锚点</span>
+            </button>
+          </div>
+          <div id="anchors-container" class="p-4 sm:p-5 space-y-3"></div>
+        </div>
+
+        <!-- 3. Editable System Prompt Kernel -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div onclick="toggleKernelEditor()" class="cursor-pointer px-4 sm:px-5 py-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-sm sm:text-base font-bold text-slate-900">⚙️ 文案生成内核设置 (System Prompt 编辑器)</span>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-700 border border-emerald-200">云端同步 · 全员生效</span>
+            </div>
+            <span id="kernel-toggle-label" class="text-xs font-medium text-alpine-700 flex items-center gap-1">
+              <span>展开 / 收起编辑</span>
+              <i data-lucide="chevron-down" class="w-4 h-4"></i>
+            </span>
+          </div>
+          <div id="kernel-editor-body" class="hidden p-4 sm:p-5 space-y-3">
+            <p class="text-xs text-slate-500">这里决定了你和代理点击「按范文锚点生成预览稿」时的全部语气、产品解释方式与合规红线。</p>
+            <textarea id="system-prompt-textarea" rows="10" class="w-full p-3.5 text-xs sm:text-sm font-mono leading-relaxed bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-alpine-500 focus:bg-white"></textarea>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <button onclick="savePromptKernel()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+                  <span>💾 保存内核到后端</span>
+                </button>
+                <button onclick="resetPromptKernel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+                  <span>🔄 恢复 V1/V2 默认内核</span>
+                </button>
+                <button onclick="copyPromptKernel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-medium transition">
+                  <span>📋 复制提示词</span>
+                </button>
+              </div>
+              <span id="kernel-saved-status" class="text-[11px] text-emerald-600 font-medium">已加载服务器 V1/V2 黄金内核</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Two Scheduled Task Import Channels + AI Preview & QA Stage -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div class="flex border-b border-slate-100 bg-slate-50/70">
+            <button onclick="switchImporterChannel(1)" id="imp-tab-1" class="flex-1 py-3 px-3 text-xs sm:text-sm font-semibold border-b-2 transition">通道 ①：22:00 每日雪场情报批次 (P1/P2)</button>
+            <button onclick="switchImporterChannel(2)" id="imp-tab-2" class="flex-1 py-3 px-3 text-xs sm:text-sm font-semibold border-b-2 transition">通道 ②：05:00 小红书运营简报与选题</button>
+          </div>
+
+          <div class="p-4 sm:p-5 space-y-4">
+            <p id="imp-channel-desc" class="text-xs text-slate-500">粘贴北京时间 22:00 定时任务抓取的雪况/政策/票务原始情报，结合已启用的【范文锚点】与【智能模型回退链】生成预览稿。</p>
+
+            <textarea id="imp-raw-text" rows="5" placeholder="在此粘贴定时任务生成的原始雪况情报、票务动态或小红书热门选题..." class="w-full p-3 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-alpine-500 focus:bg-white"></textarea>
+
+            <!-- Generation Parameters -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+              <div>
+                <label class="block text-slate-500 font-medium mb-1">目标雪场 (P1/P2)</label>
+                <select id="imp-resort" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="Auto">自动识别最炸裂雪场</option>
+                  <optgroup label="P1 核心 6 家">
+                    <option value="Vail">Vail (P1)</option>
+                    <option value="Whistler Blackcomb">Whistler Blackcomb (P1)</option>
+                    <option value="Park City">Park City (P1)</option>
+                    <option value="Breckenridge">Breckenridge (P1)</option>
+                    <option value="Beaver Creek">Beaver Creek (P1)</option>
+                    <option value="Heavenly">Heavenly (Tahoe, P1)</option>
+                  </optgroup>
+                  <optgroup label="P2 重点 5 家">
+                    <option value="Keystone">Keystone (P2)</option>
+                    <option value="Northstar">Northstar (P2)</option>
+                    <option value="Crested Butte">Crested Butte (P2)</option>
+                    <option value="Kirkwood">Kirkwood (P2)</option>
+                    <option value="Stowe">Stowe (P2)</option>
+                  </optgroup>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 font-medium mb-1">内容类型</label>
+                <select id="imp-cat" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="政策与票务">政策与票务（雪票省钱）</option>
+                  <option value="酒店与套餐">酒店与套餐（酒+票打包）</option>
+                  <option value="每日雪况">每日雪况（暴雪/红绿灯）</option>
+                  <option value="攻略种草">攻略种草（避坑/对比）</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 font-medium mb-1">主打产品重点（正文用大白话讲清）</label>
+                <select id="imp-prod" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="C|官方 Epic Friend Ticket 亲友折扣票（官网实名发带Barcode邮件到个人邮箱，Direct-to-Lift刷码进闸机，低至5折）">官方 Epic Friend Ticket 亲友票</option>
+                  <option value="B+C|官方 Epic Friend Ticket 亲友折扣票 与 旅行社渠道优惠雪票（均低至5折）">Friend Ticket + 旅行社优惠雪票</option>
+                  <option value="A+D|Epic 旗下雪场酒店旅行社渠道（5-6折，最晚提前7天预订）及 雪场酒店+雪票一起打包预订（总价低至5折）">雪场酒店 + 酒票打包低至5折</option>
+                  <option value="A|Epic 旗下雪场官方酒店旅行社渠道预订（5-6折，最晚入住前7天预订）">单订雪场酒店（提前7天）</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-500 font-medium mb-1">生成目标平台</label>
+                <select id="imp-platform" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
+                  <option value="both">双平台同步生成（小红书 + 闲鱼）</option>
+                  <option value="xhs">仅生成小红书笔记</option>
+                  <option value="xianyu">仅生成闲鱼商品文案</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <button onclick="generateDraftPreview()" id="btn-gen-preview" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-sm font-semibold shadow-sm transition">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>✨ 按范文锚点 + 智能回退生成预览稿</span>
+              </button>
+            </div>
+
+            <!-- AI PREVIEW & QA STAGE -->
+            <div id="preview-qa-stage" class="hidden pt-4 border-t border-slate-200 space-y-4"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Local Automation Ingestion API Panel -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+        <div onclick="document.getElementById('batch-api-body').classList.toggle('hidden')" class="cursor-pointer px-4 sm:px-5 py-3.5 bg-slate-50/80 border-b border-slate-100 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-bold text-slate-900">🔌 本地定时任务自动入库接口（POST /api/posts/batch）</span>
+            <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">支持文本 + 封面图自动上架</span>
+          </div>
+          <span class="text-xs text-alpine-700 font-medium">展开 / 收起说明</span>
+        </div>
+        <div id="batch-api-body" class="hidden p-4 sm:p-5 space-y-3 text-xs">
+          <p class="text-slate-600 leading-relaxed">
+            后续定时脚本生成的文案与封面图（支持 <code>coverImageUrl</code> 或 <code>coverImageBase64</code>）可直接 POST 到 <code class="px-1.5 py-0.5 bg-slate-100 rounded font-mono text-slate-800" id="batch-endpoint-url">/api/posts/batch</code>，所有在线代理的浏览器会通过实时推送即时看到新内容，无需人工复制粘贴。
+          </p>
+          <pre id="batch-curl-sample" class="bg-slate-900 text-slate-100 p-3 rounded-xl overflow-x-auto font-mono text-[11px] leading-relaxed"></pre>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="copyBatchSample()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">📋 复制调用示例</button>
+            <button onclick="testBatchIngest()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold">🧪 一键模拟定时任务自动入库 1 篇</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Intel Archive -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">🏔️ 每日雪场情报弹药库（后台留存，不污染正文）</h3>
+          <button onclick="openIntelModal()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition">+ 手动录入情报</button>
+        </div>
+        <div id="intel-container" class="space-y-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 产品库与合规红线 ==================== -->
+    <section id="view-products" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">📦 A/B/C/D 产品库：内部编号 vs 对外客户大白话翻译</h2>
+          <p class="text-xs text-slate-500 mt-0.5">铁律：左侧编号仅供团队内部管理和筛选使用，<b>对外小红书/闲鱼正文及客户沟通中严禁出现 A/B/C/D 或“内部渠道”字样</b>，必须使用右侧客户秒懂的大白话。</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
+                <th class="py-2.5 px-3 font-semibold rounded-tl-xl w-24">内部编号</th>
+                <th class="py-2.5 px-3 font-semibold">内部产品说明与硬条件</th>
+                <th class="py-2.5 px-3 font-semibold rounded-tr-xl bg-emerald-50/70 text-emerald-900">对外必须说的客户大白话翻译</th>
+              </tr>
+            </thead>
+            <tbody id="products-table-body" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Interactive Compliance & Leak Checker -->
+      <div class="bg-white rounded-2xl border border-rose-200 p-4 sm:p-5 shadow-2xs space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-rose-700 flex items-center gap-1.5">
+            <i data-lucide="shield-alert" class="w-5 h-5"></i>
+            <span>🔍 文案一键合规与内部代号泄密检测器</span>
+          </h3>
+          <span class="text-xs text-slate-500">4 项全自动扫描：内部代号泄密 · 平台风控词 · 广告法禁词 · 必带免责</span>
+        </div>
+
+        <textarea id="full-checker-input" rows="5" oninput="runFullChecker()" placeholder="粘贴任意小红书正文、闲鱼文案或评论区回复，实时排雷..." class="w-full p-3.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white"></textarea>
+
+        <div id="full-checker-output" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">1. 内部代号泄密检测：等待输入...</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">2. 平台风控红线词：等待输入...</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">3. 广告法与业务禁词：等待输入...</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">4. 必带免责声明校验：等待输入...</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: 爆款分析与复盘 ==================== -->
+    <section id="view-viral" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left Form -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-bold text-slate-900">🔥 提交爆款 / 复盘数据</h2>
+            <span class="text-[11px] text-slate-400">AI 将结合截图 + 当前文案内核生成迭代稿</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-medium text-slate-600 mb-1">笔记 / 商品标题</label>
+              <input id="v-title" type="text" placeholder="例如：Whistler雪票六折左右🇨🇦无节假日限制" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-alpine-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">关联雪场</label>
+              <input id="v-resort" type="text" placeholder="如 Whistler / Vail / Tahoe" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1">关联产品（内部标记）</label>
+              <select id="v-product" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
+                <option value="C">C Friend Ticket</option>
+                <option value="A+D">A+D 酒店与酒票套餐</option>
+                <option value="B+C">B+C 雪票渠道</option>
+                <option value="A">A 单订酒店</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 sm:grid-cols-4 gap-2">
+            <div><label class="block text-[11px] text-slate-500 mb-1">曝光数</label><input id="v-exp" placeholder="2940" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500 mb-1">观看数</label><input id="v-views" placeholder="647" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500 mb-1">CTR%</label><input id="v-ctr" placeholder="22%" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500 mb-1">搜索占比%</label><input id="v-search" placeholder="31%" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500 mb-1">点赞</label><input id="v-likes" placeholder="10" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500 mb-1">收藏</label><input id="v-saves" placeholder="7" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500 mb-1">评论</label><input id="v-comments" placeholder="20" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+            <div><label class="block text-[11px] text-slate-500 mb-1">咨询线索数</label><input id="v-leads" placeholder="20+" class="w-full px-2.5 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-lg" /></div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1">笔记正文 / 复盘亮点备注</label>
+            <textarea id="v-notes" rows="3" placeholder="粘贴笔记正文或记录封面风格、评论区高频提问..." class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-600 mb-1.5">上传后台数据截图（最多 3 张，自动持久化到服务器）</label>
+            <div class="flex items-center gap-2 flex-wrap">
+              <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>选择截图</span>
+                <input type="file" accept="image/*" multiple class="hidden" onchange="handleViralImages(event)" />
+              </label>
+              <div id="v-img-previews" class="flex items-center gap-2"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+            <button onclick="runViralAiAnalysis()" id="btn-viral-ai" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>✨ Gemini AI 爆款拆解 & 按当前内核生成下一篇</span>
+            </button>
+            <button onclick="copyViralPacket()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+              <span>📋 复制完整复盘数据包</span>
+            </button>
+            <button onclick="saveViralRecord()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-alpine-50 hover:bg-alpine-100 text-alpine-700 border border-alpine-200 text-xs font-medium transition">
+              <span>💾 仅保存记录</span>
+            </button>
+          </div>
+
+          <div id="viral-ai-result" class="hidden p-4 rounded-xl bg-alpine-50/70 border border-alpine-200 space-y-3"></div>
+        </div>
+
+        <!-- Right History -->
+        <div class="lg:col-span-5 space-y-3">
+          <h3 class="text-base font-bold text-slate-900">🏆 历史爆款复盘库</h3>
+          <div id="viral-history-container" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: 销售话术区 ==================== -->
+    <section id="view-scripts" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">💬 销售话术区（已完整融合 SOP 7 条 + 新产品 2 条）</h2>
+          <p class="text-xs text-slate-500">点击 ⭐「加入 SOP」实时同步到代理商培训手册，支持编辑与删除</p>
+        </div>
+        <button onclick="openScriptModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+          <i data-lucide="plus" class="w-4 h-4"></i>
+          <span>+ 新增话术</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1" id="script-cat-bar"></div>
+      <div id="scripts-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- ==================== TAB 7: 代理商 SOP 手册 ==================== -->
+    <section id="view-sop" class="hidden space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-bold text-slate-900">📘 代理商 SOP 培训手册（已融合最新 SOP 与酒店/套餐规则）</h2>
+          <p class="text-xs text-slate-500 mt-0.5">模块 1–4 支持在线编辑；模块 5 自动汇总话术区所有 ⭐ 标星话术</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="copyFullSop()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs sm:text-sm font-medium shadow-2xs transition">
+            <span>📋 一键复制完整 SOP</span>
+          </button>
+          <button onclick="exportSopMarkdown()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            <span>⬇️ 导出 Markdown (.md)</span>
+          </button>
+        </div>
+      </div>
+      <div id="sop-container" class="space-y-4"></div>
+    </section>
+
+  </main>
+
+  <!-- ==================== CUSTOM DELETE CONFIRMATION MODAL ==================== -->
+  <div id="delete-modal" class="fixed inset-0 z-[65] hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center gap-2.5 text-rose-600">
+        <div class="w-9 h-9 rounded-xl bg-rose-50 flex items-center justify-center shrink-0">
+          <i data-lucide="trash-2" class="w-5 h-5"></i>
+        </div>
+        <h3 class="font-bold text-slate-900 text-base">确认永久删除？</h3>
+      </div>
+      <p id="delete-modal-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed">删除后将立即从数据库永久移除，无法撤销。</p>
+      <div class="flex justify-end gap-2 pt-1">
+        <button onclick="closeModal('delete-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">取消</button>
+        <button onclick="confirmDeleteAction()" class="px-4 py-2 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-xl shadow-xs transition">确认删除</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: AGENT IDENTITY ==================== -->
+  <div id="agent-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl p-5 space-y-4">
+      <h3 class="font-bold text-slate-900 text-base">设置当前身份 / 代理昵称</h3>
+      <p class="text-xs text-slate-500">用于「确认取走发布 / 上架」时标记认领人，写入后端锁单防撞车。</p>
+      <input id="agent-name-input" type="text" placeholder="例如：主理人 / 代理小李" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-alpine-500" />
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('agent-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-xl">取消</button>
+        <button onclick="saveAgentName()" class="px-4 py-2 text-xs font-semibold text-white bg-alpine-600 rounded-xl">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: API SETTINGS ==================== -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">⚙️ 系统与 Gemini API 配置</h3>
+        <button onclick="closeModal('settings-modal')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+          <span class="text-slate-600">当前数据库模式</span>
+          <span id="cfg-storage-badge" class="font-mono font-bold text-emerald-700">SQLite</span>
+        </div>
+        <div>
+          <label class="block text-slate-600 font-semibold mb-1">Gemini API Key（用于 AI 仿写 / 爆款拆解 / AI 零改写拆解）</label>
+          <input id="cfg-api-key" type="password" placeholder="粘贴 AIza...（留空则保留当前配置）" class="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-alpine-500" />
+          <p id="cfg-api-status" class="text-[11px] text-slate-400 mt-1">状态检查中...</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('settings-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-xl">关闭</button>
+        <button onclick="saveSettingsModal()" class="px-4 py-2 text-xs font-semibold text-white bg-alpine-600 hover:bg-alpine-700 rounded-xl">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT POST ==================== -->
+  <div id="post-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 id="post-modal-title" class="font-bold text-slate-900 text-base">编辑内容 / 填报数据</h3>
+        <button onclick="closeModal('post-modal')" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="savePost(event)" class="p-5 overflow-y-auto space-y-3.5 text-sm">
+        <input type="hidden" id="pm-id" />
+        <input type="hidden" id="pm-platform" />
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div><label class="block text-xs text-slate-500 mb-1">日期</label><input id="pm-date" type="date" required class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs" /></div>
+          <div><label class="block text-xs text-slate-500 mb-1">雪场分级</label><select id="pm-tier" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"><option value="P1">P1 核心6家</option><option value="P2">P2 重点5家</option><option value="P3">P3 其他</option></select></div>
+          <div><label class="block text-xs text-slate-500 mb-1">雪场名称</label><input id="pm-resort" type="text" placeholder="Vail / Whistler" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs" /></div>
+          <div><label class="block text-xs text-slate-500 mb-1">内部产品标签</label><input id="pm-product" type="text" placeholder="仅内部: A+D / C" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs" /></div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block text-xs text-slate-500 mb-1">内容类型</label><select id="pm-cat" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"><option value="酒店与套餐">酒店与套餐</option><option value="政策与票务">政策与票务</option><option value="每日雪况">每日雪况</option><option value="攻略种草">攻略种草</option></select></div>
+          <div><label class="block text-xs text-slate-500 mb-1">雪卡</label><select id="pm-pass" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"><option value="Epic Pass">Epic Pass</option><option value="Ikon Pass">Ikon Pass</option></select></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div><label class="block text-xs text-slate-500 mb-1">🖼️ 主图推荐 / 封面建议</label><input id="pm-cover" type="text" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" /></div>
+          <div>
+            <label class="block text-xs text-slate-500 mb-1">封面图 URL（可粘贴或上传）</label>
+            <div class="flex gap-1.5">
+              <input id="pm-cover-url" type="text" placeholder="/uploads/..." class="flex-1 px-2.5 py-2 border border-slate-200 rounded-xl text-xs" />
+              <label class="cursor-pointer px-2.5 py-2 bg-slate-100 hover:bg-slate-200 rounded-xl text-xs font-medium text-slate-700 shrink-0">
+                上传
+                <input type="file" accept="image/*" class="hidden" onchange="uploadPostCoverFile(event)" />
+              </label>
+            </div>
+          </div>
+        </div>
+        <div><label class="block text-xs text-slate-500 mb-1">标题（严禁含内部编号）</label><input id="pm-title" type="text" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-medium" /></div>
+        <div><label class="block text-xs text-slate-500 mb-1">正文与标签（严禁含 A+D/B+C 等内部编号）</label><textarea id="pm-body" rows="7" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs leading-relaxed"></textarea></div>
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+          <div class="text-xs font-semibold text-slate-700">📊 复盘数据（选填）</div>
+          <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
+            <input id="pm-m-exp" placeholder="曝光" class="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <input id="pm-m-views" placeholder="观看" class="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <input id="pm-m-ctr" placeholder="CTR%" class="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <input id="pm-m-likes" placeholder="点赞" class="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <input id="pm-m-comments" placeholder="评论" class="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+            <input id="pm-m-leads" placeholder="线索/粉" class="px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg" />
+          </div>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('post-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-xl">取消</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-alpine-600 hover:bg-alpine-700 rounded-xl">保存</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD INTEL ==================== -->
+  <div id="intel-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl p-5 space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">🏔️ 手动录入每日雪场情报</h3>
+        <button onclick="closeModal('intel-modal')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveIntel(event)" class="space-y-3 text-xs">
+        <div class="grid grid-cols-2 gap-2.5">
+          <div><label class="block text-slate-500 mb-1">日期</label><input id="im-date" type="date" required class="w-full px-2.5 py-2 border border-slate-200 rounded-xl" /></div>
+          <div><label class="block text-slate-500 mb-1">抓取时间戳</label><input id="im-fetch" type="text" placeholder="2026-12-07 22:00 北京" class="w-full px-2.5 py-2 border border-slate-200 rounded-xl" /></div>
+        </div>
+        <div><label class="block text-slate-500 mb-1">政策/票务摘要</label><textarea id="im-summary" rows="2" class="w-full p-2.5 border border-slate-200 rounded-xl"></textarea></div>
+        <div><label class="block text-slate-500 mb-1">雪场雪况明细（抓不到一律标「未获取」）</label><textarea id="im-resorts" rows="5" required class="w-full p-2.5 border border-slate-200 rounded-xl"></textarea></div>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('intel-modal')" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl font-medium">取消</button>
+          <button type="submit" class="px-4 py-2 bg-alpine-600 text-white rounded-xl font-semibold">保存到情报库</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADD / EDIT SCRIPT ==================== -->
+  <div id="script-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl shadow-xl p-5 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-base">新增 / 编辑销售话术</h3>
+        <button onclick="closeModal('script-modal')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveScript(event)" class="space-y-3 text-sm">
+        <input type="hidden" id="sm-id" />
+        <div>
+          <label class="block text-xs text-slate-500 mb-1">分类</label>
+          <select id="sm-cat" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white">
+            <option value="破冰与需求采集">破冰与需求采集</option>
+            <option value="信任背书与防骗说明">信任背书与防骗说明</option>
+            <option value="价格与规则解释">价格与规则解释</option>
+            <option value="新产品应答">新产品应答</option>
+            <option value="高频异议与FAQ">高频异议与FAQ</option>
+            <option value="防限流合规话术">防限流合规话术</option>
+          </select>
+        </div>
+        <div><label class="block text-xs text-slate-500 mb-1">场景标题</label><input id="sm-title" type="text" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm" /></div>
+        <div><label class="block text-xs text-slate-500 mb-1">话术内容</label><textarea id="sm-content" rows="6" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs leading-relaxed"></textarea></div>
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+          <input id="sm-sop" type="checkbox" class="rounded text-alpine-600" />
+          <span>⭐ 加入「代理商 SOP」模块 5 精选必背话术</span>
+        </label>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('script-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-xl">取消</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-alpine-600 rounded-xl">保存话术</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: NATIVE RED-BOX COVER MAKER ==================== -->
+  <div id="cover-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+    <div class="bg-white w-full max-w-5xl rounded-2xl shadow-2xl max-h-[94vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="font-bold text-slate-900 text-sm sm:text-base flex items-center gap-2">
+          <span>🖼️ 原生红框封面工坊</span>
+          <span class="px-2 py-0.5 text-[10px] rounded bg-xhs-50 text-xhs-700 border border-xhs-200">原图比例直出 · 截图内红框与文字标注 · 零 Logo</span>
+        </h3>
+        <button onclick="closeModal('cover-modal')" class="p-1.5 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="p-4 sm:p-5 overflow-y-auto grid grid-cols-1 md:grid-cols-12 gap-5">
+        <div class="md:col-span-5 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1.5">1. 上传官网价格截图（直接按原图比例渲染）</label>
+            <label class="w-full cursor-pointer flex items-center justify-center gap-2 py-2.5 px-3 border-2 border-dashed border-slate-300 hover:border-alpine-500 rounded-xl bg-slate-50 text-slate-600 font-medium transition">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-alpine-600"></i>
+              <span>点击上传官网截图</span>
+              <input type="file" accept="image/*" class="hidden" onchange="handleCoverImageUpload(event)" />
+            </label>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-100">
+            <label class="block font-semibold text-slate-700">2. 截图内红字标注（支持换行，右侧可直接拖拽文字）</label>
+            <textarea id="cm-note" rows="2" oninput="drawCoverCanvas()" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-semibold text-xhs-600">圣诞周千万别硬买
+！！！</textarea>
+            <div class="grid grid-cols-3 gap-2">
+              <div><span class="text-slate-400">字号</span><input id="cm-fontsize" type="range" min="24" max="90" value="46" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">文字 X%</span><input id="cm-tx" type="range" min="10" max="90" value="72" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">文字 Y%</span><input id="cm-ty" type="range" min="8" max="92" value="37" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-slate-700">3. 红框 1（主原价，右侧可拖拽）</label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="cm-showbox1" type="checkbox" checked onchange="drawCoverCanvas()" class="accent-xhs-600" /><span>显示红框 1</span></label>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <div><span class="text-slate-400">X%</span><input id="cm-b1x" type="range" min="1" max="90" value="5" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">Y%</span><input id="cm-b1y" type="range" min="1" max="90" value="40" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">宽%</span><input id="cm-b1w" type="range" min="5" max="60" value="15" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">高%</span><input id="cm-b1h" type="range" min="2" max="30" value="4" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+            </div>
+          </div>
+
+          <div class="space-y-2 pt-2 border-t border-slate-100">
+            <div class="flex items-center justify-between">
+              <label class="font-semibold text-slate-700">4. 红框 2（次原价/儿童价/总价，选填）</label>
+              <label class="flex items-center gap-1 cursor-pointer"><input id="cm-showbox2" type="checkbox" checked onchange="drawCoverCanvas()" class="accent-xhs-600" /><span>显示红框 2</span></label>
+            </div>
+            <div class="grid grid-cols-4 gap-1.5">
+              <div><span class="text-slate-400">X%</span><input id="cm-b2x" type="range" min="1" max="90" value="5" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">Y%</span><input id="cm-b2y" type="range" min="1" max="90" value="50" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">宽%</span><input id="cm-b2w" type="range" min="5" max="60" value="15" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+              <div><span class="text-slate-400">高%</span><input id="cm-b2h" type="range" min="2" max="30" value="4" oninput="drawCoverCanvas()" class="w-full accent-xhs-600" /></div>
+            </div>
+          </div>
+
+          <label class="flex items-center gap-1.5 cursor-pointer pt-1">
+            <input id="cm-arrow" type="checkbox" checked onchange="drawCoverCanvas()" class="accent-xhs-600" />
+            <span class="text-slate-600 font-medium">显示直指红箭头（红框指向文字，支持关闭仅留红框）</span>
+          </label>
+
+          <button onclick="exportCoverPng()" class="w-full py-3 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-sm font-bold shadow-sm flex items-center justify-center gap-2 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>⬇️ 导出高清原图标注 PNG</span>
+          </button>
+        </div>
+        <div class="md:col-span-7 flex flex-col items-center justify-center bg-slate-100 rounded-2xl p-3 border border-slate-200">
+          <canvas id="cover-canvas" width="780" height="1400" class="max-w-full max-h-[68vh] bg-white rounded-xl shadow-md cursor-move touch-none"></canvas>
+          <p class="text-[11px] text-slate-400 mt-2">按住红框或红字可直接拖动位置（全部限制在截图内）</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: IMAGE LIGHTBOX ==================== -->
+  <div id="lightbox-modal" onclick="closeModal('lightbox-modal')" class="fixed inset-0 z-[75] hidden bg-slate-900/85 backdrop-blur-xs flex flex-col items-center justify-center p-4 gap-3 cursor-zoom-out">
+    <img id="lightbox-img" src="" alt="主图预览" onclick="event.stopPropagation()" class="max-w-full max-h-[82vh] rounded-2xl shadow-2xl border border-white/20 cursor-default" />
+    <div onclick="event.stopPropagation()" class="flex items-center gap-2.5 cursor-default">
+      <a id="lightbox-download" href="#" download="cover.png" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs font-semibold shadow-md transition">
+        <i data-lucide="download" class="w-4 h-4"></i>
+        <span>⬇️ 一键下载高清主图</span>
+      </a>
+      <button onclick="closeModal('lightbox-modal')" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">关闭</button>
+    </div>
+    <p class="text-[11px] text-white/70">手机端长按上方图片即可直接保存到相册</p>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] hidden bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-lg flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">已复制</span>
+  </div>
+
+  <!-- ==================== FRONTEND LOGIC (FASTAPI + SSE REALTIME SYNC) ==================== -->
+  <script>
+    // =========================================================================
+    // 1. COMPLIANCE RULES (SYNCED WITH product-compliance SKILL)
+    // =========================================================================
+    const LEAK_PATTERNS = [/\bA\+D\b/i, /\bB\+C\b/i, /\bA\+C\b/i, /产品\s?[ABCD]/i, /内部渠道/, /[ABCD]\s?渠道/];
+    const RISK_WORDS = ['私我', '私信我', '加V', '加v', 'VX', 'vx', '微信', '威信', '卖票', '转账', '代购'];
+    const AD_BANNED_WORDS = ['保证有房', '官方授权', '官方合作', '最低价', '全网第一', '老铁们', '老炮儿', '真香', '心态崩了', 'Logo', 'LOGO'];
+    const REQUIRED_DISCLAIMER = '具体以实时报价和房态为准';
+
+    function inspectText(text = '') {
+      const leaks = [];
+      LEAK_PATTERNS.forEach(rx => { const m = text.match(rx); if (m) leaks.push(m[0]); });
+      const risks = RISK_WORDS.filter(w => text.includes(w));
+      const adBanned = AD_BANNED_WORDS.filter(w => text.includes(w));
+      const hasDisclaimer = text.includes(REQUIRED_DISCLAIMER);
+      const ok = leaks.length === 0 && risks.length === 0 && adBanned.length === 0 && hasDisclaimer;
+      return { ok, leaks, risks, adBanned, hasDisclaimer };
+    }
+
+    // =========================================================================
+    // 2. APPLICATION STATE & API CLIENT
+    // =========================================================================
+    const state = {
+      activeTab: 'xhs',
+      agentName: localStorage.getItem('ski_agent_name') || '主理人',
+      xhsSort: 'desc',
+      xySort: 'desc',
+      xhsFilters: { claim: '全部', pass: '全部', tier: '全部', category: '全部', product: '全部' },
+      xyFilters: { claim: '全部' },
+      scriptCat: '全部',
+      importerMode: 'direct',
+      importerChannel: 1,
+      modelChain: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-flash-preview'],
+      hasApiKey: false,
+      storageMode: 'sqlite',
+      onlineCount: 1,
+      expandedBodies: new Set(),
+      expandedMetas: new Set(),
+      editingSopId: null,
+      systemPrompt: '',
+      defaultSystemPrompt: '',
+      products: [],
+      anchors: [],
+      posts: [],
+      intel: [],
+      virals: [],
+      scripts: [],
+      sopModules: [],
+      viralImages: [], // [{ url, mimeType, base64 }]
+      pendingDelete: null,
+      directPreviewList: [],
+      previewDrafts: null,
+      lastViralAiDraft: null
+    };
+
+    function setSyncUI(text, dotCls) {
+      document.getElementById('sync-text').textContent = text;
+      document.getElementById('sync-dot').className = `w-1.5 h-1.5 rounded-full ${dotCls}`;
+      const pill = document.getElementById('online-count-pill');
+      if (pill) pill.textContent = `· ${state.onlineCount || 1} 人在线`;
+    }
+
+    async function api(path, options = {}) {
+      const isFormData = options.body instanceof FormData;
+      const res = await fetch(path, {
+        headers: isFormData ? {} : { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const err = new Error(data.detail || `HTTP ${res.status}`);
+        err.status = res.status;
+        err.data = data;
+        throw err;
+      }
+      return data;
+    }
+
+    async function loadBootstrap(silent = false) {
+      try {
+        const data = await api('/api/bootstrap');
+        state.posts = data.posts || [];
+        state.intel = data.intel || [];
+        state.virals = data.virals || [];
+        state.scripts = data.scripts || [];
+        state.sopModules = data.sopModules || [];
+        state.anchors = data.anchors || [];
+        state.products = data.products || [];
+        state.onlineCount = data.onlineCount || 1;
+
+        const cfg = data.config || {};
+        state.systemPrompt = cfg.systemPrompt || '';
+        if (!state.defaultSystemPrompt) state.defaultSystemPrompt = state.systemPrompt;
+        state.modelChain = cfg.modelChain || state.modelChain;
+        state.hasApiKey = !!cfg.hasApiKey;
+        state.storageMode = cfg.storageMode || 'sqlite';
+
+        const ta = document.getElementById('system-prompt-textarea');
+        if (ta && document.activeElement !== ta) ta.value = state.systemPrompt;
+
+        setSyncUI(`多人实时同步 · ${state.storageMode === 'supabase' ? 'Supabase 云端' : 'SQLite 本地库'}`, 'bg-emerald-500');
+        renderAll();
+      } catch (err) {
+        console.error('Bootstrap error:', err);
+        setSyncUI('连接异常，请检查后端服务', 'bg-rose-500');
+        if (!silent) showToast('无法连接后端服务');
+      }
+    }
+
+    let evtSource = null;
+    function connectSSE() {
+      if (evtSource) evtSource.close();
+      evtSource = new EventSource('/api/events');
+      evtSource.onmessage = async (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.onlineCount) state.onlineCount = msg.onlineCount;
+          if (msg.type === 'connected') {
+            setSyncUI(`多人实时同步 · ${state.storageMode === 'supabase' ? 'Supabase 云端' : 'SQLite 本地库'}`, 'bg-emerald-500');
+            return;
+          }
+          if (msg.type === 'sync') {
+            await syncEntity(msg.entity);
+          }
+        } catch (e) {
+          console.warn('SSE parse skip:', e);
+        }
+      };
+      evtSource.onerror = () => {
+        setSyncUI('实时通道重连中...', 'bg-amber-400 animate-pulse');
+      };
+    }
+
+    async function syncEntity(entity) {
+      try {
+        if (entity === 'posts') state.posts = await api('/api/posts');
+        else if (entity === 'intel') state.intel = await api('/api/intel');
+        else if (entity === 'virals') state.virals = await api('/api/virals');
+        else if (entity === 'scripts') state.scripts = await api('/api/scripts');
+        else if (entity === 'sop') state.sopModules = await api('/api/sop');
+        else if (entity === 'anchors') state.anchors = await api('/api/anchors');
+        else if (entity === 'config') {
+          const cfg = await api('/api/config');
+          state.systemPrompt = cfg.systemPrompt;
+          state.modelChain = cfg.modelChain;
+          state.hasApiKey = !!cfg.hasApiKey;
+        }
+        renderAll();
+      } catch (e) {
+        console.warn('Sync entity failed:', entity, e);
+      }
+    }
+
+    // =========================================================================
+    // 3. COMMON UI UTILITIES & CUSTOM DELETE MODAL
+    // =========================================================================
+    const esc = (s = '') => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    let toastTimer = null;
+    window.showToast = (msg) => {
+      const el = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+    };
+
+    window.copyText = (text, label = '已复制到剪贴板') => {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast(label)).catch(() => fallbackCopy(text, label));
+      } else {
+        fallbackCopy(text, label);
+      }
+    };
+
+    function fallbackCopy(text, label) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(label);
+      } catch {
+        showToast('复制失败，请手动选择');
+      }
+    }
+
+    window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
+    window.openLightbox = (src, filename = '封面图.png') => {
+      document.getElementById('lightbox-img').src = src;
+      const dl = document.getElementById('lightbox-download');
+      if (dl) {
+        dl.href = src;
+        dl.setAttribute('download', filename);
+      }
+      document.getElementById('lightbox-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.requestDelete = (type, id, title = '') => {
+      state.pendingDelete = { type, id };
+      document.getElementById('delete-modal-desc').textContent = `确定要永久删除「${title.slice(0, 32)}${title.length > 32 ? '...' : ''}」吗？删除后将从数据库永久移除。`;
+      document.getElementById('delete-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.confirmDeleteAction = async () => {
+      const target = state.pendingDelete;
+      if (!target) return;
+      closeModal('delete-modal');
+      try {
+        if (target.type === 'post') {
+          await api(`/api/posts/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+          state.posts = state.posts.filter(x => x.id !== target.id);
+          showToast('🗑️ 帖子已从数据库删除');
+        } else if (target.type === 'viral') {
+          await api(`/api/virals/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+          state.virals = state.virals.filter(x => x.id !== target.id);
+          showToast('🗑️ 复盘记录已删除');
+        } else if (target.type === 'script') {
+          await api(`/api/scripts/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+          state.scripts = state.scripts.filter(x => x.id !== target.id);
+          showToast('🗑️ 话术已删除');
+        } else if (target.type === 'anchor') {
+          await api(`/api/anchors/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+          state.anchors = state.anchors.filter(x => x.id !== target.id);
+          showToast('🗑️ 范文锚点已删除');
+        } else if (target.type === 'intel') {
+          await api(`/api/intel/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+          state.intel = state.intel.filter(x => x.id !== target.id);
+          showToast('🗑️ 情报记录已删除');
+        }
+        renderAll();
+      } catch (err) {
+        showToast(`删除失败：${err.message}`);
+      } finally {
+        state.pendingDelete = null;
+      }
+    };
+
+    // =========================================================================
+    // 4. NAVIGATION, AGENT IDENTITY & SETTINGS
+    // =========================================================================
+    window.switchTab = (tab) => {
+      state.activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const active = btn.dataset.tab === tab;
+        btn.className = `tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm whitespace-nowrap transition flex items-center gap-1.5 ${
+          active ? 'bg-slate-900 text-white font-semibold shadow-xs' : 'text-slate-600 hover:bg-slate-100 font-medium'
+        }`;
+      });
+      ['xhs', 'xianyu', 'importer', 'products', 'viral', 'scripts', 'sop'].forEach(t => {
+        document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    window.openAgentModal = () => {
+      document.getElementById('agent-name-input').value = state.agentName;
+      document.getElementById('agent-modal').classList.remove('hidden');
+    };
+    window.saveAgentName = () => {
+      const val = document.getElementById('agent-name-input').value.trim();
+      if (val) {
+        state.agentName = val;
+        localStorage.setItem('ski_agent_name', val);
+        document.getElementById('agent-name-display').textContent = val;
+        showToast(`当前身份已切换为：${val}`);
+      }
+      closeModal('agent-modal');
+    };
+
+    window.openSettingsModal = () => {
+      document.getElementById('cfg-storage-badge').textContent = state.storageMode === 'supabase' ? 'Supabase 云端数据库' : 'SQLite 本地持久化';
+      document.getElementById('cfg-api-key').value = '';
+      document.getElementById('cfg-api-status').textContent = state.hasApiKey
+        ? '✅ 已检测到有效 Gemini API Key（输入新密钥可覆盖）'
+        : '⚠️ 尚未配置 Gemini API Key（AI 生成与智能拆解功能需要）';
+      document.getElementById('settings-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.saveSettingsModal = async () => {
+      const key = document.getElementById('cfg-api-key').value.trim();
+      try {
+        const payload = key ? { geminiApiKey: key } : {};
+        const cfg = await api('/api/config', { method: 'PUT', body: JSON.stringify(payload) });
+        state.hasApiKey = !!cfg.hasApiKey;
+        closeModal('settings-modal');
+        showToast('✅ 配置已保存');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+
+    function renderAll() {
+      document.getElementById('agent-name-display').textContent = state.agentName;
+      document.getElementById('badge-xhs').textContent = state.posts.filter(p => p.platform === 'xhs' && !p.claimedBy).length;
+      document.getElementById('badge-xianyu').textContent = state.posts.filter(p => p.platform === 'xianyu' && !p.claimedBy).length;
+
+      if (state.activeTab === 'xhs') renderXhs();
+      if (state.activeTab === 'xianyu') renderXianyu();
+      if (state.activeTab === 'importer') renderImporterTab();
+      if (state.activeTab === 'products') renderProductsTab();
+      if (state.activeTab === 'viral') renderViralTab();
+      if (state.activeTab === 'scripts') renderScriptsTab();
+      if (state.activeTab === 'sop') renderSopTab();
+      lucide.createIcons();
+    }
+
+    // =========================================================================
+    // 5. TAB 1 & 2: XHS & XIANYU (ATOMIC CLAIM + DELETE)
+    // =========================================================================
+    window.toggleXhsSort = () => {
+      state.xhsSort = state.xhsSort === 'desc' ? 'asc' : 'desc';
+      document.getElementById('xhs-sort-label').textContent = state.xhsSort === 'desc' ? '日期降序 (最新)' : '日期升序 (最早)';
+      renderXhs();
+    };
+    window.toggleXySort = () => {
+      state.xySort = state.xySort === 'desc' ? 'asc' : 'desc';
+      document.getElementById('xy-sort-label').textContent = state.xySort === 'desc' ? '日期降序 (最新)' : '日期升序 (最早)';
+      renderXianyu();
+    };
+    window.toggleXhsAdvancedFilters = () => {
+      const el = document.getElementById('xhs-advanced-filters');
+      el.classList.toggle('hidden');
+      document.getElementById('xhs-filter-toggle-text').textContent = el.classList.contains('hidden') ? '展开三级雪场 / 产品筛选' : '收起三级筛选';
+    };
+    window.setXhsFilter = (k, v) => { state.xhsFilters[k] = v; renderXhs(); };
+    window.setXyFilter = (k, v) => { state.xyFilters[k] = v; renderXianyu(); };
+
+    function stylePills(selector, attr, activeVal) {
+      document.querySelectorAll(selector).forEach(el => {
+        const active = el.getAttribute(attr) === activeVal;
+        el.className = `${selector.slice(1)} px-2.5 py-1.5 rounded-lg text-xs font-medium transition whitespace-nowrap ${
+          active ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+        }`;
+      });
+    }
+
+    window.renderXhs = () => {
+      const f = state.xhsFilters;
+      stylePills('.xhs-claim-pill', 'data-xhs-claim', f.claim);
+      stylePills('.xhs-pass-pill', 'data-xhs-pass', f.pass);
+      stylePills('.xhs-tier-pill', 'data-xhs-tier', f.tier);
+      stylePills('.xhs-cat-pill', 'data-xhs-cat', f.category);
+      stylePills('.xhs-prod-pill', 'data-xhs-prod', f.product);
+
+      const q = (document.getElementById('xhs-search')?.value || '').trim().toLowerCase();
+      let list = state.posts.filter(p => p.platform === 'xhs');
+      if (f.claim === 'available') list = list.filter(p => !p.claimedBy);
+      if (f.claim === 'claimed') list = list.filter(p => !!p.claimedBy);
+      if (f.pass !== '全部') list = list.filter(p => p.pass === f.pass);
+      if (f.tier !== '全部') list = list.filter(p => p.tier === f.tier);
+      if (f.category !== '全部') list = list.filter(p => p.category === f.category);
+      if (f.product !== '全部') list = list.filter(p => (p.product || '').includes(f.product));
+      if (q) list = list.filter(p => `${p.title} ${p.body} ${p.resort} ${p.date}`.toLowerCase().includes(q));
+      list.sort((a, b) => state.xhsSort === 'desc' ? (b.date || '').localeCompare(a.date || '') : (a.date || '').localeCompare(b.date || ''));
+      renderPostCards('xhs-container', list, 'xhs');
+    };
+
+    window.renderXianyu = () => {
+      stylePills('.xy-claim-pill', 'data-xy-claim', state.xyFilters.claim);
+      const q = (document.getElementById('xy-search')?.value || '').trim().toLowerCase();
+      const tier = document.getElementById('xy-tier-filter')?.value || '全部';
+      const prod = document.getElementById('xy-prod-filter')?.value || '全部';
+
+      let list = state.posts.filter(p => p.platform === 'xianyu');
+      if (state.xyFilters.claim === 'available') list = list.filter(p => !p.claimedBy);
+      if (state.xyFilters.claim === 'claimed') list = list.filter(p => !!p.claimedBy);
+      if (tier !== '全部') list = list.filter(p => p.tier === tier);
+      if (prod !== '全部') list = list.filter(p => (p.product || '').includes(prod));
+      if (q) list = list.filter(p => `${p.title} ${p.body} ${p.resort} ${p.date}`.toLowerCase().includes(q));
+      list.sort((a, b) => state.xySort === 'desc' ? (b.date || '').localeCompare(a.date || '') : (a.date || '').localeCompare(b.date || ''));
+      renderPostCards('xy-container', list, 'xianyu');
+    };
+
+    function renderPostCards(containerId, list, platform) {
+      const container = document.getElementById(containerId);
+      if (!list.length) {
+        container.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm text-slate-400">暂无符合条件的内容</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(p => {
+        const isClaimed = !!p.claimedBy;
+        const isBodyExp = state.expandedBodies.has(p.id);
+        const isMetaExp = state.expandedMetas.has(p.id);
+        const m = p.metrics || {};
+        const hasMetrics = m.views || m.ctr || m.comments || m.leads;
+
+        return `
+          <article class="bg-white rounded-2xl border ${isClaimed ? 'border-slate-200 opacity-90' : 'border-slate-200 hover:border-alpine-300'} shadow-2xs transition overflow-hidden">
+            <div class="p-4 sm:p-5 space-y-3.5">
+              <!-- Header Badges -->
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                  ${isClaimed
+                    ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-semibold border border-slate-200">🔒 已被 ${esc(p.claimedBy)} ${p.claimedAt ? '于 ' + esc(p.claimedAt) + ' ' : ''}取走</span>`
+                    : `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">🟢 可自取</span>`
+                  }
+                  <span class="px-2 py-1 rounded-lg bg-alpine-50 text-alpine-700 font-medium">${esc(p.tier || 'P1')} · ${esc(p.resort || 'Epic')}</span>
+                  ${p.category ? `<span class="px-2 py-1 rounded-lg bg-slate-100 text-slate-600">${esc(p.category)}</span>` : ''}
+                  ${p.product ? `<span class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 font-medium border border-amber-200" title="仅内部管理标签，正文严禁出现编号">内部标签 ${esc(p.product)}</span>` : ''}
+                  ${p.sourceBadge ? `<span class="px-2 py-1 rounded-lg bg-purple-50 text-purple-700 font-medium border border-purple-200">${esc(p.sourceBadge)}</span>` : ''}
+                </div>
+                <span class="text-xs font-medium text-slate-400">${esc(p.date)}</span>
+              </div>
+
+              ${platform === 'xhs' ? `
+                <div onclick="toggleMeta('${p.id}')" class="cursor-pointer text-[11px] text-slate-400 hover:text-slate-600 flex items-center gap-1.5 truncate">
+                  <i data-lucide="info" class="w-3 h-3 shrink-0"></i>
+                  <span class="truncate">${isMetaExp ? `文件：${esc(p.filename || '-')} ｜ 抓取：${esc(p.fetchTime || '-')} ｜ 有效期：${esc(p.validity || '-')}` : `${esc(p.filename || p.title)}（点击展开抓取时间与有效期）`}</span>
+                </div>
+              ` : ''}
+
+              ${(p.coverSuggestion || p.coverImageUrl) ? `
+                <div class="bg-xhs-50/50 border border-xhs-100 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-start gap-3 min-w-0">
+                    ${p.coverImageUrl ? `
+                      <div class="shrink-0 flex flex-col items-center gap-1">
+                        <img src="${esc(p.coverImageUrl)}" onclick="openLightbox('${esc(p.coverImageUrl)}', '${esc((p.resort || 'cover') + '_' + (p.date || '') + '.png')}')" class="w-20 h-[106px] rounded-xl object-cover border border-xhs-200 shadow-2xs cursor-zoom-in bg-white" title="点击查看大图 / 手机长按保存" />
+                        <span class="text-[10px] text-slate-400">主图预览</span>
+                      </div>
+                    ` : ''}
+                    <div class="text-xs text-slate-700 leading-relaxed space-y-1.5">
+                      <div><span class="font-bold text-xhs-700">🖼️ ${platform === 'xhs' ? '主图预览 / 封面建议' : '配图建议'}：</span>${esc(p.coverSuggestion || '已附带自动生成高清 3:4 封面图')}</div>
+                      ${p.coverImageUrl ? `<div class="text-[11px] text-emerald-700 font-medium">✅ 已绑定自动生成封面（支持手机点击放大后长按保存或一键下载）</div>` : ''}
+                    </div>
+                  </div>
+                  <div class="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0">
+                    ${p.coverImageUrl ? `
+                      <a href="${esc(p.coverImageUrl)}" download="${esc((p.resort || 'cover') + '_' + (p.date || '') + '.png')}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
+                        <i data-lucide="download" class="w-3 h-3"></i>
+                        <span>一键下载主图</span>
+                      </a>
+                    ` : ''}
+                    ${platform === 'xhs' ? `
+                      <button onclick="openCoverMaker()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-xhs-50 text-xhs-700 border border-xhs-200 text-[11px] font-semibold transition">
+                        <i data-lucide="wand-2" class="w-3 h-3"></i>
+                        <span>去红框工具制作</span>
+                      </button>
+                    ` : ''}
+                  </div>
+                </div>
+              ` : ''}
+
+              <!-- Title + Copy Title -->
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                <h3 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">${esc(p.title)}</h3>
+                <button onclick="copyPostPart('${p.id}', 'title')" class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
+                  <span>📋 一键复制标题</span>
+                </button>
+              </div>
+
+              <!-- Body + Copy Body -->
+              <div class="space-y-2">
+                <div class="text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50/90 rounded-xl p-3.5 border border-slate-100 ${isBodyExp ? '' : 'line-clamp-5'}">${esc(p.body)}</div>
+                <div class="flex items-center justify-between">
+                  <button onclick="toggleBody('${p.id}')" class="text-xs font-medium text-alpine-600 hover:text-alpine-700 inline-flex items-center gap-1">
+                    <span>${isBodyExp ? '收起正文' : '展开全部正文'}</span>
+                    <i data-lucide="${isBodyExp ? 'chevron-up' : 'chevron-down'}" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button onclick="copyPostPart('${p.id}', 'body')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs font-semibold shadow-2xs transition">
+                    <span>📄 一键复制正文</span>
+                  </button>
+                </div>
+              </div>
+
+              ${hasMetrics ? `
+                <div class="flex flex-wrap items-center gap-2 text-[11px] bg-slate-50 px-3 py-2 rounded-xl border border-slate-100 text-slate-600">
+                  <span class="font-semibold text-slate-800">📊 实测数据：</span>
+                  ${m.views ? `<span>观看 <b>${esc(m.views)}</b></span>` : ''}
+                  ${m.ctr ? `<span>CTR <b class="text-xhs-600">${esc(m.ctr)}</b></span>` : ''}
+                  ${m.likes ? `<span>赞 <b>${esc(m.likes)}</b></span>` : ''}
+                  ${m.comments ? `<span>评 <b>${esc(m.comments)}</b></span>` : ''}
+                  ${m.leads ? `<span>线索 <b class="text-emerald-700">${esc(m.leads)}</b></span>` : ''}
+                </div>
+              ` : ''}
+
+              <div id="comp-res-${p.id}" class="hidden text-xs px-3 py-2 rounded-xl"></div>
+
+              <!-- Action Bar WITH ATOMIC CLAIM & DELETE -->
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
+                <div class="flex items-center gap-2">
+                  ${isClaimed ? `
+                    <button onclick="toggleClaim('${p.id}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                      <span>↩️ 释放回自取池</span>
+                    </button>
+                  ` : `
+                    <button onclick="toggleClaim('${p.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition">
+                      <span>✅ ${platform === 'xhs' ? '确认取走发布' : '确认取走上架'}</span>
+                    </button>
+                  `}
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <button onclick="checkPostCompliance('${p.id}')" class="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium transition">🔍 合规自检</button>
+                  <button onclick="openPostModal('${platform}', '${p.id}')" class="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium transition">✏️ 编辑 / 填数据</button>
+                  <button onclick="requestDelete('post', '${p.id}', '${esc(p.title)}')" class="px-2.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-medium transition">🗑️ 删除</button>
+                </div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    window.toggleBody = (id) => { state.expandedBodies.has(id) ? state.expandedBodies.delete(id) : state.expandedBodies.add(id); renderAll(); };
+    window.toggleMeta = (id) => { state.expandedMetas.has(id) ? state.expandedMetas.delete(id) : state.expandedMetas.add(id); renderAll(); };
+    window.copyPostPart = (id, part) => {
+      const p = state.posts.find(x => x.id === id);
+      if (p) copyText(part === 'title' ? p.title : p.body, part === 'title' ? '标题已复制' : '正文与标签已复制');
+    };
+
+    window.toggleClaim = async (id) => {
+      const p = state.posts.find(x => x.id === id);
+      if (!p) return;
+      try {
+        if (p.claimedBy) {
+          const updated = await api(`/api/posts/${encodeURIComponent(id)}/release`, { method: 'POST' });
+          const idx = state.posts.findIndex(x => x.id === id);
+          if (idx >= 0) state.posts[idx] = updated;
+          showToast('↩️ 已释放回自取池');
+        } else {
+          const updated = await api(`/api/posts/${encodeURIComponent(id)}/claim`, {
+            method: 'POST',
+            body: JSON.stringify({ agentName: state.agentName })
+          });
+          const idx = state.posts.findIndex(x => x.id === id);
+          if (idx >= 0) state.posts[idx] = updated;
+          showToast(`🔒 已锁定给【${state.agentName}】`);
+        }
+        renderAll();
+      } catch (err) {
+        if (err.status === 409 && err.data?.post) {
+          const idx = state.posts.findIndex(x => x.id === id);
+          if (idx >= 0) state.posts[idx] = err.data.post;
+          renderAll();
+          showToast(`⚠️ ${err.message}`);
+        } else {
+          showToast(`操作失败：${err.message}`);
+        }
+      }
+    };
+
+    window.checkPostCompliance = (id) => {
+      const p = state.posts.find(x => x.id === id);
+      if (!p) return;
+      const res = inspectText(`${p.title}\n${p.body}`);
+      const box = document.getElementById(`comp-res-${id}`);
+      box.classList.remove('hidden');
+      if (res.ok) {
+        box.className = 'text-xs px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200';
+        box.innerHTML = '✅ <b>合规通过</b>：无内部代号泄密、无风控禁词，且已包含「具体以实时报价和房态为准」。';
+      } else {
+        box.className = 'text-xs px-3 py-2 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 space-y-1';
+        const errs = [];
+        if (res.leaks.length) errs.push(`⚠️ 内部代号泄密：<b>${res.leaks.join('、')}</b>`);
+        if (res.risks.length) errs.push(`⚠️ 平台风控词：<b>${res.risks.join('、')}</b>`);
+        if (res.adBanned.length) errs.push(`⚠️ 禁词/土味词：<b>${res.adBanned.join('、')}</b>`);
+        if (!res.hasDisclaimer) errs.push(`⚠️ 缺少必带免责：<b>${REQUIRED_DISCLAIMER}</b>`);
+        box.innerHTML = errs.join('<br/>');
+      }
+    };
+
+    window.uploadPostCoverFile = async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await api('/api/uploads', { method: 'POST', body: fd });
+        document.getElementById('pm-cover-url').value = res.url;
+        showToast('🖼️ 封面图已上传到服务器');
+      } catch (err) {
+        showToast(`上传失败：${err.message}`);
+      }
+    };
+
+    window.openPostModal = (platform, id = null) => {
+      document.getElementById('pm-platform').value = platform;
+      if (id) {
+        const p = state.posts.find(x => x.id === id);
+        if (!p) return;
+        document.getElementById('post-modal-title').textContent = '编辑内容 / 填报数据';
+        document.getElementById('pm-id').value = p.id;
+        document.getElementById('pm-date').value = p.date || '';
+        document.getElementById('pm-tier').value = p.tier || 'P1';
+        document.getElementById('pm-resort').value = p.resort || '';
+        document.getElementById('pm-product').value = p.product || '';
+        document.getElementById('pm-cat').value = p.category || '酒店与套餐';
+        document.getElementById('pm-pass').value = p.pass || 'Epic Pass';
+        document.getElementById('pm-cover').value = p.coverSuggestion || '';
+        document.getElementById('pm-cover-url').value = p.coverImageUrl || '';
+        document.getElementById('pm-title').value = p.title || '';
+        document.getElementById('pm-body').value = p.body || '';
+        ['exp', 'views', 'ctr', 'likes', 'comments', 'leads'].forEach(k => document.getElementById(`pm-m-${k}`).value = p.metrics?.[k] || '');
+      } else {
+        document.getElementById('post-modal-title').textContent = platform === 'xhs' ? '手动新建小红书帖子' : '手动新建闲鱼文案';
+        document.getElementById('pm-id').value = '';
+        document.getElementById('pm-date').value = new Date().toISOString().slice(0, 10);
+        document.getElementById('pm-resort').value = '';
+        document.getElementById('pm-product').value = 'C';
+        document.getElementById('pm-cover').value = '';
+        document.getElementById('pm-cover-url').value = '';
+        document.getElementById('pm-title').value = '';
+        document.getElementById('pm-body').value = '';
+        ['exp', 'views', 'ctr', 'likes', 'comments', 'leads'].forEach(k => document.getElementById(`pm-m-${k}`).value = '');
+      }
+      document.getElementById('post-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.savePost = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('pm-id').value || `post-${Date.now()}`;
+      const existing = state.posts.find(x => x.id === id) || {};
+      const date = document.getElementById('pm-date').value;
+      const resort = document.getElementById('pm-resort').value.trim() || 'Epic';
+      const category = document.getElementById('pm-cat').value;
+      const title = document.getElementById('pm-title').value.trim();
+
+      const item = {
+        ...existing,
+        id,
+        platform: document.getElementById('pm-platform').value,
+        date,
+        tier: document.getElementById('pm-tier').value,
+        resort,
+        product: document.getElementById('pm-product').value.trim(),
+        category,
+        pass: document.getElementById('pm-pass').value,
+        filename: existing.filename || `${date}_${resort}_${category}_${title.slice(0, 12)}`,
+        fetchTime: existing.fetchTime || '手动新建',
+        validity: existing.validity || '48小时',
+        coverSuggestion: document.getElementById('pm-cover').value.trim(),
+        coverImageUrl: document.getElementById('pm-cover-url').value.trim(),
+        title,
+        body: document.getElementById('pm-body').value.trim(),
+        claimedBy: existing.claimedBy || '',
+        claimedAt: existing.claimedAt || '',
+        metrics: {
+          exp: document.getElementById('pm-m-exp').value.trim(),
+          views: document.getElementById('pm-m-views').value.trim(),
+          ctr: document.getElementById('pm-m-ctr').value.trim(),
+          likes: document.getElementById('pm-m-likes').value.trim(),
+          comments: document.getElementById('pm-m-comments').value.trim(),
+          leads: document.getElementById('pm-m-leads').value.trim()
+        }
+      };
+
+      try {
+        const saved = await api('/api/posts', { method: 'POST', body: JSON.stringify(item) });
+        const idx = state.posts.findIndex(x => x.id === saved.id);
+        if (idx >= 0) state.posts[idx] = saved; else state.posts.unshift(saved);
+        closeModal('post-modal');
+        renderAll();
+        showToast('💾 内容已保存到数据库');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+
+    // =========================================================================
+    // 6. TAB 3: DUAL-MODE IMPORTER + BATCH API + INTEL
+    // =========================================================================
+    window.switchImporterMode = (mode) => {
+      state.importerMode = mode;
+      const isDir = mode === 'direct';
+      document.getElementById('importer-mode-direct').classList.toggle('hidden', !isDir);
+      document.getElementById('importer-mode-ai').classList.toggle('hidden', isDir);
+      document.getElementById('mode-btn-direct').className = `flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${isDir ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}`;
+      document.getElementById('mode-btn-ai').className = `flex-1 py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold transition flex items-center justify-center gap-2 ${!isDir ? 'bg-slate-900 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}`;
+      renderImporterTab();
+    };
+
+    function syncModelSelects() {
+      const [m1, m2, m3] = state.modelChain;
+      if (document.getElementById('fb-model-1')) document.getElementById('fb-model-1').value = m1;
+      if (document.getElementById('fb-model-2')) document.getElementById('fb-model-2').value = m2;
+      if (document.getElementById('fb-model-3')) document.getElementById('fb-model-3').value = m3;
+    }
+
+    window.saveModelConfig = async () => {
+      state.modelChain = [
+        document.getElementById('fb-model-1').value,
+        document.getElementById('fb-model-2').value,
+        document.getElementById('fb-model-3').value
+      ];
+      try {
+        await api('/api/config', { method: 'PUT', body: JSON.stringify({ modelChain: state.modelChain }) });
+        showToast('🛡️ 智能模型回退链已保存');
+      } catch (err) {
+        showToast(`更新失败：${err.message}`);
+      }
+    };
+
+    window.fillDirectDemo = () => {
+      document.getElementById('dir-raw-text').value = `【主图建议】用 Vail 12/25 单日 $335 官网截图红框圈出原价，顶部黑红大字：“圣诞去 Vail 别硬订！这样打包省一半”
+【标题】圣诞去 Vail 滑三天预算直接起飞？别在官网分开硬订，说个省一半的路子🎿
+【正文】
+昨晚帮一个准备寒假去 Vail 的雪友算了一笔账，直接看麻了：12/25 当天官网单日雪票干到 $335，再加上雪场边上酒店一晚动辄大几百刀，两个人滑三天预算直接起飞😭
+
+如果你的酒店和雪票都还没敲定，其实可以走旅行社渠道把「雪场酒店 + 雪票」一起打包预订，总价能做到低至 5 折。提前说清楚两个硬条件：酒店最晚需要提前 7 天预订，且旺季房源变动快，具体以实时报价和房态为准。
+
+有计划去 Vail / Tahoe / Whistler 的雪友，评论区留【雪场 + 入住和滑雪日期 + 人数】，我按顺序帮你查实时房态和打包参考价🙌
+
+#Vail滑雪 #北美滑雪 #留学生滑雪`;
+      showToast('已填入示范成稿，点击下方即可测试零改写解析');
+    };
+
+    function detectResortFromText(txt, fallback) {
+      const resorts = ['Whistler Blackcomb', 'Whistler', 'Vail', 'Park City', 'Breckenridge', 'Beaver Creek', 'Heavenly', 'Keystone', 'Northstar', 'Crested Butte', 'Kirkwood', 'Stowe', 'Tahoe'];
+      for (const r of resorts) { if (txt.toLowerCase().includes(r.toLowerCase())) return r; }
+      return fallback || 'Vail';
+    }
+
+    window.runLocalDirectParse = () => {
+      const raw = document.getElementById('dir-raw-text').value.trim();
+      if (!raw) { showToast('请先粘贴 Neon / Carbon 生成的成稿'); return; }
+      const target = document.getElementById('dir-target').value;
+      const defResort = document.getElementById('dir-resort').value.trim();
+      const defProd = document.getElementById('dir-prod').value.trim() || 'C';
+
+      const chunks = raw.split(/\n\s*---+\s*\n/).map(c => c.trim()).filter(Boolean);
+      state.directPreviewList = chunks.map((chunk, idx) => {
+        const isXy = target === 'xianyu' || (target === 'auto' && /闲鱼/.test(chunk.slice(0, 60)));
+        const coverMatch = chunk.match(/(?:【(?:主图|封面|配图)建议】|(?:主图|封面|配图)建议[：:])\s*([^\n]+)/);
+        const titleMatch = chunk.match(/(?:【标题】|标题[：:])\s*([^\n]+)/);
+        const bodyMatch = chunk.match(/(?:【正文】|正文[：:])\s*([\s\S]+)/);
+
+        let title = titleMatch ? titleMatch[1].trim() : chunk.split('\n')[0].replace(/^[#*>\s]+/, '').trim();
+        let body = bodyMatch ? bodyMatch[1].trim() : chunk.replace(coverMatch?.[0] || '', '').replace(titleMatch?.[0] || '', '').trim();
+
+        return {
+          tempId: `dir-${Date.now()}-${idx}`,
+          platform: isXy ? 'xianyu' : 'xhs',
+          resort: detectResortFromText(chunk, defResort),
+          category: /酒店|打包|套餐/.test(chunk) ? '酒店与套餐' : (/暴雪|雪况|雪底/.test(chunk) ? '每日雪况' : '政策与票务'),
+          product: defProd,
+          coverSuggestion: coverMatch ? coverMatch[1].trim() : '原生官网价格截图 + 红框圈出原价 + 极简黑红粗体大字',
+          title,
+          body
+        };
+      });
+      renderDirectPreviewStage();
+      showToast(`⚡ 本地零改写解析完成（共 ${state.directPreviewList.length} 篇，100% 保留原文）`);
+    };
+
+    window.runAiDirectParse = async () => {
+      const raw = document.getElementById('dir-raw-text').value.trim();
+      if (!raw) { showToast('请先粘贴 Neon / Carbon 生成的成稿'); return; }
+      const target = document.getElementById('dir-target').value;
+      const defResort = document.getElementById('dir-resort').value.trim();
+      const defProd = document.getElementById('dir-prod').value.trim() || 'C';
+      const btn = document.getElementById('btn-ai-direct');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳ AI 正在一字不改拆解结构...</span>';
+
+      try {
+        const res = await api('/api/ai/direct-parse', {
+          method: 'POST',
+          body: JSON.stringify({ rawText: raw, target, defaultResort: defResort, defaultProduct: defProd })
+        });
+        state.directPreviewList = (res.items || []).map((it, idx) => ({
+          ...it,
+          tempId: `dir-ai-${Date.now()}-${idx}`,
+          platform: target === 'auto' ? (it.platform === 'xianyu' ? 'xianyu' : 'xhs') : target
+        }));
+        renderDirectPreviewStage();
+        showToast(`🧠 无损拆解完成（命中 ${res.modelUsed}，100% 保留原文）`);
+      } catch (e) {
+        console.error(e);
+        showToast(e.message || 'AI 拆解失败，建议直接使用「⚡ 本地极速零改写解析」');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="brain-circuit" class="w-4 h-4"></i><span>🧠 AI 结构化零改写拆解（一字不改）</span>';
+        lucide.createIcons();
+      }
+    };
+
+    function renderDirectPreviewStage() {
+      const stage = document.getElementById('direct-preview-stage');
+      if (!state.directPreviewList.length) { stage.classList.add('hidden'); return; }
+      stage.classList.remove('hidden');
+
+      stage.innerHTML = `
+        <div class="flex items-center justify-between">
+          <div class="text-sm font-bold text-emerald-900">👀 零改写直通预览与合规扫描（共 ${state.directPreviewList.length} 篇）</div>
+          <button onclick="clearDirectPreview()" class="text-xs text-slate-400 hover:text-rose-600">清空预览</button>
+        </div>
+        ${state.directPreviewList.map((item, i) => {
+          const chk = inspectText(`${item.title}\n${item.body}`);
+          const badge = chk.ok
+            ? `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">✅ 合规通过</span>`
+            : `<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">⚠️ 提示：${[...chk.leaks, ...chk.risks, ...chk.adBanned].join('/') || '缺免责声明'}</span>`;
+          return `
+            <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold text-slate-900">${item.platform === 'xianyu' ? '🐟 闲鱼' : '📕 小红书'} · ${esc(item.resort)}</span>
+                  ${badge}
+                </div>
+                <button onclick="removeDirectPreviewItem(${i})" class="text-rose-500 hover:text-rose-700 font-medium">🗑️ 移除此篇</button>
+              </div>
+              <div><label class="text-slate-500">主图/配图建议</label><input id="dp-cov-${i}" value="${esc(item.coverSuggestion)}" class="w-full mt-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl" /></div>
+              <div><label class="text-slate-500">标题（原文保留）</label><input id="dp-tit-${i}" value="${esc(item.title)}" class="w-full mt-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-bold text-sm" /></div>
+              <div><label class="text-slate-500">正文（原文保留）</label><textarea id="dp-bod-${i}" rows="6" class="w-full mt-1 p-3 bg-white border border-slate-200 rounded-xl leading-relaxed">${esc(item.body)}</textarea></div>
+            </div>
+          `;
+        }).join('')}
+        <div class="flex justify-end gap-2">
+          <button onclick="publishDirectPreviewList()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-xs transition">🚀 确认零改写上架自取区</button>
+        </div>
+      `;
+    }
+
+    window.removeDirectPreviewItem = (idx) => { state.directPreviewList.splice(idx, 1); renderDirectPreviewStage(); };
+    window.clearDirectPreview = () => { state.directPreviewList = []; renderDirectPreviewStage(); };
+
+    window.publishDirectPreviewList = async () => {
+      const today = new Date().toISOString().slice(0, 10);
+      const batch = state.directPreviewList.map((it, i) => {
+        const title = document.getElementById(`dp-tit-${i}`).value.trim();
+        return {
+          id: `${it.platform}-dir-${Date.now()}-${i}`,
+          platform: it.platform,
+          date: today,
+          pass: 'Epic Pass',
+          tier: 'P1',
+          resort: it.resort,
+          category: it.category,
+          product: it.product,
+          sourceBadge: '⚡ 零改写直通',
+          filename: `${today}_${it.resort}_${it.category}_${title.slice(0, 12)}`,
+          fetchTime: 'Neon/Carbon 零改写直通',
+          validity: it.platform === 'xianyu' ? '7天' : '48小时',
+          coverSuggestion: document.getElementById(`dp-cov-${i}`).value.trim(),
+          title,
+          body: document.getElementById(`dp-bod-${i}`).value.trim()
+        };
+      });
+
+      try {
+        const res = await api('/api/posts/batch', { method: 'POST', body: JSON.stringify({ posts: batch }) });
+        state.posts = [...(res.items || []), ...state.posts];
+        state.directPreviewList = [];
+        document.getElementById('direct-preview-stage').classList.add('hidden');
+        document.getElementById('dir-raw-text').value = '';
+        renderAll();
+        showToast(`🚀 已零改写直通上架 ${res.createdCount} 篇到自取区！`);
+      } catch (err) {
+        showToast(`上架失败：${err.message}`);
+      }
+    };
+
+    // --- Few-Shot Reference Anchors CRUD ---
+    function renderAnchors() {
+      const enabledCount = state.anchors.filter(a => a.enabled).length;
+      const badge = document.getElementById('anchors-count-badge');
+      if (badge) badge.textContent = `已启用 ${enabledCount} / ${state.anchors.length} 篇`;
+      const container = document.getElementById('anchors-container');
+      if (!container) return;
+
+      container.innerHTML = state.anchors.map(a => `
+        <div class="rounded-xl border ${a.enabled ? 'border-amber-200 bg-amber-50/30' : 'border-slate-200 bg-slate-50/60 opacity-75'} p-3.5 space-y-2 text-xs">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 cursor-pointer font-bold text-slate-800">
+              <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="toggleAnchorEnabled('${a.id}')" class="rounded accent-amber-600 w-4 h-4" />
+              <input id="anc-tit-${a.id}" value="${esc(a.title)}" class="bg-transparent border-b border-transparent focus:border-amber-400 focus:outline-none text-xs sm:text-sm font-bold text-slate-900 min-w-[200px] sm:min-w-[340px]" />
+            </label>
+            <div class="flex items-center gap-1.5">
+              <button onclick="saveAnchor('${a.id}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-200 font-semibold">💾 保存</button>
+              <button onclick="requestDelete('anchor', '${a.id}', '${esc(a.title)}')" class="px-2.5 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-medium">🗑️ 删除</button>
+            </div>
+          </div>
+          <textarea id="anc-bod-${a.id}" rows="4" class="w-full p-2.5 bg-white border border-slate-200 rounded-lg text-xs leading-relaxed">${esc(a.content)}</textarea>
+        </div>
+      `).join('');
+    }
+
+    window.toggleAnchorEnabled = async (id) => {
+      const a = state.anchors.find(x => x.id === id);
+      if (!a) return;
+      a.enabled = !a.enabled;
+      renderAnchors();
+      try {
+        await api(`/api/anchors/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(a) });
+      } catch (err) {
+        showToast(`更新失败：${err.message}`);
+      }
+    };
+    window.saveAnchor = async (id) => {
+      const a = state.anchors.find(x => x.id === id);
+      if (!a) return;
+      a.title = document.getElementById(`anc-tit-${id}`).value.trim() || a.title;
+      a.content = document.getElementById(`anc-bod-${id}`).value.trim();
+      try {
+        await api(`/api/anchors/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(a) });
+        renderAnchors();
+        showToast('📌 范文锚点已保存并同步');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+    window.addNewAnchor = async () => {
+      const item = { id: `anc-${Date.now()}`, enabled: true, title: '新增标杆范文（点击修改标题）', content: '【标题】\n【正文】\n在此粘贴你数据最好的真实爆款正文...' };
+      try {
+        const saved = await api('/api/anchors', { method: 'POST', body: JSON.stringify(item) });
+        state.anchors.unshift(saved);
+        renderAnchors();
+        showToast('已新增范文锚点');
+      } catch (err) {
+        showToast(`新增失败：${err.message}`);
+      }
+    };
+
+    window.toggleKernelEditor = () => {
+      document.getElementById('kernel-editor-body').classList.toggle('hidden');
+    };
+
+    window.savePromptKernel = async () => {
+      const text = document.getElementById('system-prompt-textarea').value.trim();
+      if (!text) return;
+      state.systemPrompt = text;
+      try {
+        await api('/api/config', { method: 'PUT', body: JSON.stringify({ systemPrompt: text, modelChain: state.modelChain }) });
+        document.getElementById('kernel-saved-status').textContent = '已保存至后端 · 全员生效';
+        showToast('💾 文案生成内核已保存，全员立即生效！');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+
+    window.resetPromptKernel = async () => {
+      const def = state.defaultSystemPrompt || state.systemPrompt;
+      state.systemPrompt = def;
+      document.getElementById('system-prompt-textarea').value = def;
+      try {
+        await api('/api/config', { method: 'PUT', body: JSON.stringify({ systemPrompt: def, modelChain: state.modelChain }) });
+        showToast('🔄 已恢复官方 V1/V2 默认内核');
+      } catch (err) {
+        showToast(`重置失败：${err.message}`);
+      }
+    };
+
+    window.copyPromptKernel = () => copyText(document.getElementById('system-prompt-textarea').value, '内核提示词已复制');
+
+    window.switchImporterChannel = (ch) => {
+      state.importerChannel = ch;
+      document.getElementById('imp-tab-1').className = `flex-1 py-3 px-3 text-xs sm:text-sm font-semibold border-b-2 transition ${ch === 1 ? 'border-alpine-600 text-alpine-700 bg-white' : 'border-transparent text-slate-500'}`;
+      document.getElementById('imp-tab-2').className = `flex-1 py-3 px-3 text-xs sm:text-sm font-semibold border-b-2 transition ${ch === 2 ? 'border-xhs-600 text-xhs-700 bg-white' : 'border-transparent text-slate-500'}`;
+      document.getElementById('imp-channel-desc').textContent = ch === 1
+        ? '粘贴北京时间 22:00 定时任务抓取的雪况/政策/票务原始情报，结合已启用的【范文锚点】与【智能模型回退链】生成预览稿。'
+        : '粘贴每日 05:00 小红书运营简报与热门选题，结合已启用的【范文锚点】与【智能模型回退链】生成预览稿。';
+    };
+
+    window.generateDraftPreview = async () => {
+      const raw = document.getElementById('imp-raw-text').value.trim();
+      if (!raw) { showToast('请先粘贴定时任务情报或选题内容'); return; }
+
+      const resort = document.getElementById('imp-resort').value;
+      const cat = document.getElementById('imp-cat').value;
+      const prodVal = document.getElementById('imp-prod').value;
+      const [prodCode, prodPlain] = prodVal.split('|');
+      const platform = document.getElementById('imp-platform').value;
+
+      const btn = document.getElementById('btn-gen-preview');
+      const pill = document.getElementById('model-hit-pill');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳ 正在注入范文锚点并调用智能回退链生成...</span>';
+      if (pill) {
+        pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-alpine-50 text-alpine-700 animate-pulse';
+        pill.textContent = `尝试回退链生成中...`;
+      }
+
+      try {
+        const parsed = await api('/api/ai/generate-draft', {
+          method: 'POST',
+          body: JSON.stringify({ rawText: raw, resort, category: cat, productPlain: prodPlain, platform })
+        });
+        state.previewDrafts = {
+          resort: parsed.resortName || (resort === 'Auto' ? 'Vail' : resort),
+          cat,
+          prodCode,
+          modelUsed: parsed.modelUsed,
+          xhs: parsed.xhs || null,
+          xianyu: parsed.xianyu || null
+        };
+        if (pill) {
+          pill.className = parsed.fellBack
+            ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200'
+            : 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+          pill.textContent = parsed.fellBack ? `⚡ 已自动回退命中：${parsed.modelUsed}` : `✅ 命中主力模型：${parsed.modelUsed}`;
+        }
+        renderPreviewQA();
+        showToast(`✨ 预览稿已生成（命中 ${parsed.modelUsed}）`);
+      } catch (e) {
+        console.error(e);
+        if (pill) {
+          pill.className = 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+          pill.textContent = '❌ 生成失败';
+        }
+        showToast(e.message || '生成失败，请检查 API 配置');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="sparkles" class="w-4 h-4"></i><span>✨ 按范文锚点 + 智能回退生成预览稿</span>';
+        lucide.createIcons();
+      }
+    };
+
+    function renderPreviewQA() {
+      const stage = document.getElementById('preview-qa-stage');
+      const d = state.previewDrafts;
+      if (!d) { stage.classList.add('hidden'); return; }
+      stage.classList.remove('hidden');
+
+      const buildBlock = (key, label, item) => {
+        if (!item) return '';
+        const chk = inspectText(`${item.title}\n${item.body}`);
+        const badge = chk.ok
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">✅ 自动质检通过（无代号泄密/无违禁词）</span>`
+          : `<span class="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold">⚠️ 发现问题：${[...chk.leaks, ...chk.risks, ...chk.adBanned].join('/') || '缺免责声明'}</span>`;
+        return `
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2.5 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-bold text-slate-900 text-sm">${label} · 预览审校（可直接微调）</span>
+              ${badge}
+            </div>
+            <div><label class="text-slate-500">主图/配图建议</label><input id="qa-${key}-cover" value="${esc(item.coverSuggestion || '')}" class="w-full mt-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl" /></div>
+            <div><label class="text-slate-500">标题</label><input id="qa-${key}-title" value="${esc(item.title || '')}" class="w-full mt-1 px-3 py-1.5 bg-white border border-slate-200 rounded-xl font-bold text-sm" /></div>
+            <div><label class="text-slate-500">正文</label><textarea id="qa-${key}-body" rows="7" class="w-full mt-1 p-3 bg-white border border-slate-200 rounded-xl leading-relaxed">${esc(item.body || '')}</textarea></div>
+          </div>
+        `;
+      };
+
+      stage.innerHTML = `
+        <div class="text-sm font-bold text-alpine-900">👀 上架前预览与合规质检（满意再上架，不满意直接重写或丢弃）</div>
+        ${buildBlock('xhs', '📕 小红书草稿', d.xhs)}
+        ${buildBlock('xy', '🐟 闲鱼草稿', d.xianyu)}
+        <div class="flex flex-wrap items-center gap-2 pt-1">
+          <button onclick="publishPreviewDrafts()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">✅ 确认上架到自取区</button>
+          <button onclick="generateDraftPreview()" class="px-4 py-2.5 rounded-xl bg-alpine-50 hover:bg-alpine-100 text-alpine-700 border border-alpine-200 text-xs sm:text-sm font-semibold transition">🔄 不满意重新生成</button>
+          <button onclick="discardPreviewDrafts()" class="px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs sm:text-sm font-medium transition">🗑️ 丢弃草稿</button>
+        </div>
+      `;
+    }
+
+    window.discardPreviewDrafts = () => {
+      state.previewDrafts = null;
+      document.getElementById('preview-qa-stage').classList.add('hidden');
+      showToast('已丢弃预览草稿');
+    };
+
+    window.publishPreviewDrafts = async () => {
+      const d = state.previewDrafts;
+      if (!d) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const batch = [];
+      const count = [];
+      if (d.xhs) {
+        const title = document.getElementById('qa-xhs-title').value.trim();
+        batch.push({
+          id: `xhs-${Date.now()}`, platform: 'xhs', date: today, pass: 'Epic Pass', tier: 'P1',
+          resort: d.resort, category: d.cat, product: d.prodCode,
+          sourceBadge: `✨ AI仿写 (${d.modelUsed || 'Gemini'})`,
+          filename: `${today}_${d.resort}_${d.cat}_${title.slice(0, 12)}`,
+          fetchTime: state.importerChannel === 1 ? '22:00 情报生成' : '05:00 简报生成',
+          validity: '48小时',
+          coverSuggestion: document.getElementById('qa-xhs-cover').value.trim(),
+          title,
+          body: document.getElementById('qa-xhs-body').value.trim()
+        });
+        count.push('小红书');
+      }
+      if (d.xianyu) {
+        const title = document.getElementById('qa-xy-title').value.trim();
+        batch.push({
+          id: `xy-${Date.now() + 1}`, platform: 'xianyu', date: today, pass: 'Epic Pass', tier: 'P1',
+          resort: d.resort, category: d.cat, product: d.prodCode,
+          sourceBadge: `✨ AI仿写 (${d.modelUsed || 'Gemini'})`,
+          filename: `${today}_${d.resort}_闲鱼_${title.slice(0, 10)}`,
+          fetchTime: '定时任务生成', validity: '7天',
+          coverSuggestion: document.getElementById('qa-xy-cover').value.trim(),
+          title,
+          body: document.getElementById('qa-xy-body').value.trim()
+        });
+        count.push('闲鱼');
+      }
+      try {
+        const res = await api('/api/posts/batch', { method: 'POST', body: JSON.stringify({ posts: batch }) });
+        state.posts = [...(res.items || []), ...state.posts];
+        state.previewDrafts = null;
+        document.getElementById('preview-qa-stage').classList.add('hidden');
+        renderAll();
+        showToast(`🚀 已成功上架至：${count.join(' + ')}自取区！`);
+      } catch (err) {
+        showToast(`上架失败：${err.message}`);
+      }
+    };
+
+    function getBatchSamplePayload() {
+      return {
+        posts: [
+          {
+            platform: "xhs",
+            resort: "Park City",
+            tier: "P1",
+            category: "每日雪况",
+            product: "C",
+            title: "Park City 48小时暴雪30cm！本周刷道太舒服了❄️",
+            coverSuggestion: "Park City 官网最新雪况图 + 红框圈出 48h 新雪量（零 Logo）",
+            body: "刚刷到 Park City 最新官方雪况，近 48 小时狂下 30cm（12 in），雪底已经到 79cm，未来三天预报大晴天，简直不要太爽！\n\n如果这周准备冲粉雪但还没买季卡，别去窗口原价硬买。用季卡附带的官方 Epic Friend Ticket 亲友折扣票可以低至 5 折，官网实名发带 Barcode 的确认邮件到你自己邮箱，直接刷码进闸机，非租卡非拼卡。\n\n具体以实时报价和房态为准。准备这周去的雪友评论区留【Park City + 日期 + 天数】，顺手帮你对一下余位🙌\n\n#ParkCity滑雪 #北美滑雪 #粉雪"
+          }
+        ]
+      };
+    }
+
+    window.copyBatchSample = () => {
+      copyText(document.getElementById('batch-curl-sample').textContent, '批处理接口示例已复制');
+    };
+
+    window.testBatchIngest = async () => {
+      try {
+        const res = await api('/api/posts/batch', { method: 'POST', body: JSON.stringify(getBatchSamplePayload()) });
+        state.posts = [...(res.items || []), ...state.posts];
+        renderAll();
+        showToast(`🧪 模拟自动入库成功（+${res.createdCount} 篇），已实时上架到小红书自取区！`);
+      } catch (err) {
+        showToast(`入库失败：${err.message}`);
+      }
+    };
+
+    window.openIntelModal = () => {
+      document.getElementById('im-date').value = new Date().toISOString().slice(0, 10);
+      document.getElementById('im-fetch').value = `${new Date().toISOString().slice(0, 10)} 22:00 北京`;
+      document.getElementById('im-summary').value = '';
+      document.getElementById('im-resorts').value = '';
+      document.getElementById('intel-modal').classList.remove('hidden');
+    };
+
+    window.saveIntel = async (e) => {
+      e.preventDefault();
+      const item = {
+        id: `intel-${Date.now()}`,
+        date: document.getElementById('im-date').value,
+        fetchTime: document.getElementById('im-fetch').value.trim(),
+        summary: document.getElementById('im-summary').value.trim(),
+        resortsText: document.getElementById('im-resorts').value.trim()
+      };
+      try {
+        const saved = await api('/api/intel', { method: 'POST', body: JSON.stringify(item) });
+        state.intel.unshift(saved);
+        closeModal('intel-modal');
+        renderImporterTab();
+        showToast('🏔️ 情报已入库');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+
+    function renderImporterTab() {
+      syncModelSelects();
+      renderAnchors();
+      const ta = document.getElementById('system-prompt-textarea');
+      if (ta && !ta.value) ta.value = state.systemPrompt;
+
+      const endpointEl = document.getElementById('batch-endpoint-url');
+      const sampleEl = document.getElementById('batch-curl-sample');
+      if (endpointEl && sampleEl) {
+        const fullUrl = `${window.location.origin}/api/posts/batch`;
+        endpointEl.textContent = fullUrl;
+        sampleEl.textContent = `Invoke-RestMethod -Uri "${fullUrl}" -Method Post -ContentType "application/json; charset=utf-8" -Body (@'\n${JSON.stringify(getBatchSamplePayload(), null, 2)}\n'@)`;
+      }
+
+      document.getElementById('intel-container').innerHTML = state.intel.map(it => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2 text-xs">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-900">📅 ${esc(it.date)}</span>
+            <div class="flex items-center gap-2">
+              <span class="text-slate-400">${esc(it.fetchTime)}</span>
+              <button onclick="requestDelete('intel', '${it.id}', '${esc(it.date)} 雪场情报')" class="text-rose-500 hover:text-rose-700 font-medium">🗑️ 删除</button>
+            </div>
+          </div>
+          ${it.summary ? `<p class="text-slate-700 leading-relaxed bg-alpine-50/60 p-2.5 rounded-xl">${esc(it.summary)}</p>` : ''}
+          ${it.resortsText ? `<pre class="font-sans text-slate-600 whitespace-pre-line bg-slate-50 p-2.5 rounded-xl border border-slate-100">${esc(it.resortsText)}</pre>` : ''}
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 7. TAB 4: PRODUCTS TABLE & LIVE LEAK/COMPLIANCE CHECKER
+    // =========================================================================
+    function renderProductsTab() {
+      document.getElementById('products-table-body').innerHTML = state.products.map(pr => `
+        <tr class="hover:bg-slate-50/50">
+          <td class="py-3 px-3 align-top"><span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-xs">产品 ${esc(pr.code)}</span></td>
+          <td class="py-3 px-3 text-slate-600 align-top leading-relaxed">${esc(pr.internal)}</td>
+          <td class="py-3 px-3 text-emerald-900 bg-emerald-50/30 font-medium align-top leading-relaxed">${esc(pr.plain)}</td>
+        </tr>
+      `).join('');
+    }
+
+    window.runFullChecker = () => {
+      const txt = document.getElementById('full-checker-input').value;
+      const out = document.getElementById('full-checker-output');
+      if (!txt.trim()) {
+        out.innerHTML = `
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">1. 内部代号泄密检测：等待输入...</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">2. 平台风控红线词：等待输入...</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">3. 广告法与业务禁词：等待输入...</div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">4. 必带免责声明校验：等待输入...</div>
+        `;
+        return;
+      }
+      const r = inspectText(txt);
+      const card = (ok, title, detail) => `<div class="p-3 rounded-xl border ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}"><b>${ok ? '✅' : '❌'} ${title}：</b>${detail}</div>`;
+      out.innerHTML =
+        card(r.leaks.length === 0, '1. 内部代号泄密', r.leaks.length ? `发现泄密：${r.leaks.join('、')}` : '无 A+D / B+C / 内部渠道等泄密') +
+        card(r.risks.length === 0, '2. 平台风控红线词', r.risks.length ? `发现敏感词：${r.risks.join('、')}` : '无私我/加V/微信/转账等词') +
+        card(r.adBanned.length === 0, '3. 广告法与土味禁词', r.adBanned.length ? `发现禁词：${r.adBanned.join('、')}` : '无保证有房/最低价/老铁们/老炮儿等词') +
+        card(r.hasDisclaimer, '4. 必带免责声明', r.hasDisclaimer ? '已包含「具体以实时报价和房态为准」' : '缺少「具体以实时报价和房态为准」');
+    };
+
+    // =========================================================================
+    // 8. TAB 5: VIRAL ANALYSIS (MULTIMODAL + PERSISTENT UPLOADS + ANCHORS)
+    // =========================================================================
+    window.handleViralImages = async (e) => {
+      const files = Array.from(e.target.files || []).slice(0, 3);
+      state.viralImages = [];
+      const container = document.getElementById('v-img-previews');
+      container.innerHTML = '';
+
+      for (const file of files) {
+        const fd = new FormData();
+        fd.append('file', file);
+        let uploadedUrl = '';
+        try {
+          const up = await api('/api/uploads', { method: 'POST', body: fd });
+          uploadedUrl = up.url;
+        } catch (err) {
+          console.warn('Upload failed, using local preview only:', err);
+        }
+
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const dataUrl = ev.target.result;
+          state.viralImages.push({
+            url: uploadedUrl || dataUrl,
+            mimeType: file.type || 'image/jpeg',
+            base64: dataUrl.split(',')[1]
+          });
+          container.innerHTML += `<img src="${uploadedUrl || dataUrl}" class="w-10 h-10 rounded-lg object-cover border border-slate-200" />`;
+        };
+        reader.readAsDataURL(file);
+      }
+    };
+
+    function collectViralForm() {
+      return {
+        id: `viral-${Date.now()}`,
+        date: new Date().toISOString().slice(0, 10),
+        resort: document.getElementById('v-resort').value.trim() || 'Epic',
+        product: document.getElementById('v-product').value,
+        title: document.getElementById('v-title').value.trim() || '未命名复盘',
+        metrics: {
+          exp: document.getElementById('v-exp').value.trim(),
+          views: document.getElementById('v-views').value.trim(),
+          ctr: document.getElementById('v-ctr').value.trim(),
+          search: document.getElementById('v-search').value.trim(),
+          likes: document.getElementById('v-likes').value.trim(),
+          saves: document.getElementById('v-saves').value.trim(),
+          comments: document.getElementById('v-comments').value.trim(),
+          leads: document.getElementById('v-leads').value.trim()
+        },
+        notes: document.getElementById('v-notes').value.trim(),
+        images: state.viralImages.map(i => i.url).filter(Boolean)
+      };
+    }
+
+    window.copyViralPacket = () => {
+      const v = collectViralForm();
+      const m = v.metrics;
+      copyText(`【北美滑雪研究所｜复盘数据包】\n标题：${v.title}\n雪场：${v.resort}｜内部产品：${v.product}\n数据：曝光 ${m.exp || '-'}｜观看 ${m.views || '-'}｜CTR ${m.ctr || '-'}｜搜索占比 ${m.search || '-'}｜赞 ${m.likes || '-'}｜藏 ${m.saves || '-'}｜评 ${m.comments || '-'}｜线索 ${m.leads || '-'}\n备注：${v.notes}`, '复盘数据包已复制');
+    };
+
+    window.saveViralRecord = async () => {
+      const v = collectViralForm();
+      try {
+        const saved = await api('/api/virals', { method: 'POST', body: JSON.stringify(v) });
+        state.virals.unshift(saved);
+        renderViralTab();
+        showToast('💾 复盘记录已保存到数据库');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+
+    window.runViralAiAnalysis = async () => {
+      const v = collectViralForm();
+      const btn = document.getElementById('btn-viral-ai');
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳ Gemini AI 正在拆解数据与截图...</span>';
+
+      try {
+        const res = await api('/api/ai/viral-analyze', {
+          method: 'POST',
+          body: JSON.stringify({
+            viral: v,
+            images: state.viralImages.map(i => ({ mimeType: i.mimeType, base64: i.base64 }))
+          })
+        });
+        state.lastViralAiDraft = { ...res.nextDraft, resort: v.resort, product: v.product, modelUsed: res.modelUsed };
+        const box = document.getElementById('viral-ai-result');
+        box.classList.remove('hidden');
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-xs font-bold text-alpine-900">
+            <span>✨ AI 爆款拆解结论</span>
+            <span class="px-2 py-0.5 rounded bg-white text-alpine-700 border border-alpine-200 font-mono text-[10px]">${esc(res.modelUsed)}</span>
+          </div>
+          <p class="text-xs text-slate-700 whitespace-pre-line leading-relaxed">${esc(res.diagnosis)}</p>
+          <div class="bg-white rounded-xl p-3 border border-alpine-100 space-y-1.5 text-xs">
+            <div class="font-bold text-slate-900">📝 下一篇迭代稿：${esc(res.nextDraft.title)}</div>
+            <div class="text-xhs-700">🖼️ ${esc(res.nextDraft.coverSuggestion)}</div>
+            <p class="text-slate-600 whitespace-pre-line">${esc(res.nextDraft.body)}</p>
+            <div class="flex flex-wrap gap-2 pt-2">
+              <button onclick="pushViralDraftToXhs()" class="px-3.5 py-2 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white font-semibold">📥 一键上架到小红书自取区</button>
+              <button onclick="promoteViralToAnchor()" class="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-semibold">📌 一键加入范文锚点库</button>
+            </div>
+          </div>
+        `;
+        showToast(`✨ 拆解完成（命中 ${res.modelUsed}）`);
+      } catch (e) {
+        console.error(e);
+        showToast(e.message || 'AI 拆解失败，请检查 API 配置');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="sparkles" class="w-4 h-4"></i><span>✨ Gemini AI 爆款拆解 & 按当前内核生成下一篇</span>';
+        lucide.createIcons();
+      }
+    };
+
+    window.pushViralDraftToXhs = async () => {
+      if (!state.lastViralAiDraft) return;
+      const d = state.lastViralAiDraft;
+      const today = new Date().toISOString().slice(0, 10);
+      const post = {
+        id: `xhs-viral-${Date.now()}`, platform: 'xhs', date: today, pass: 'Epic Pass', tier: 'P1',
+        resort: d.resort, category: '政策与票务', product: d.product,
+        sourceBadge: `✨ 爆款迭代 (${d.modelUsed || 'Gemini'})`,
+        filename: `${today}_${d.resort}_爆款迭代_${(d.title || '').slice(0, 10)}`,
+        fetchTime: '爆款复盘 AI 生成', validity: '48小时',
+        coverSuggestion: d.coverSuggestion, title: d.title, body: d.body
+      };
+      try {
+        const saved = await api('/api/posts', { method: 'POST', body: JSON.stringify(post) });
+        state.posts.unshift(saved);
+        showToast('✅ 已上架至小红书自取区');
+        switchTab('xhs');
+      } catch (err) {
+        showToast(`上架失败：${err.message}`);
+      }
+    };
+
+    window.promoteViralToAnchor = async () => {
+      if (!state.lastViralAiDraft) return;
+      const d = state.lastViralAiDraft;
+      const item = {
+        id: `anc-viral-${Date.now()}`,
+        enabled: true,
+        title: `爆款迭代范文：《${d.title}》`,
+        content: `【标题】${d.title}\n【正文】\n${d.body}`
+      };
+      try {
+        const saved = await api('/api/anchors', { method: 'POST', body: JSON.stringify(item) });
+        state.anchors.unshift(saved);
+        showToast('📌 已加入「范文锚点库」，后续 AI 生成将自动模仿此风格！');
+      } catch (err) {
+        showToast(`添加失败：${err.message}`);
+      }
+    };
+
+    window.promoteHistoryViralToAnchor = async (id) => {
+      const v = state.virals.find(x => x.id === id);
+      if (!v) return;
+      const item = {
+        id: `anc-hist-${Date.now()}`,
+        enabled: true,
+        title: `历史爆款：《${v.title}》（${v.resort} · CTR ${v.metrics?.ctr || '-'}）`,
+        content: `【标题】${v.title}\n【正文/复盘要点】\n${v.notes || ''}`
+      };
+      try {
+        const saved = await api('/api/anchors', { method: 'POST', body: JSON.stringify(item) });
+        state.anchors.unshift(saved);
+        showToast('📌 已将该爆款沉淀到「范文锚点库」');
+      } catch (err) {
+        showToast(`沉淀失败：${err.message}`);
+      }
+    };
+
+    function renderViralTab() {
+      document.getElementById('viral-history-container').innerHTML = state.virals.map(v => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="px-2 py-0.5 rounded bg-xhs-50 text-xhs-700 font-semibold">${esc(v.resort)} · ${esc(v.date)}</span>
+            <div class="flex items-center gap-2">
+              <button onclick="promoteHistoryViralToAnchor('${v.id}')" class="text-amber-700 hover:text-amber-800 font-medium">📌 设为范文锚点</button>
+              <button onclick="requestDelete('viral', '${v.id}', '${esc(v.title)}')" class="text-rose-500 hover:text-rose-700 font-medium">🗑️ 删除</button>
+            </div>
+          </div>
+          <h4 class="text-sm font-bold text-slate-900">${esc(v.title)}</h4>
+          <div class="flex flex-wrap gap-2 text-[11px] bg-slate-50 p-2 rounded-lg text-slate-600">
+            <span>观看 <b>${esc(v.metrics?.views || '-')}</b></span>
+            <span>CTR <b class="text-xhs-600">${esc(v.metrics?.ctr || '-')}</b></span>
+            <span>搜索 <b>${esc(v.metrics?.search || '-')}</b></span>
+            <span>评 <b>${esc(v.metrics?.comments || '-')}</b></span>
+            <span>线索 <b class="text-emerald-700">${esc(v.metrics?.leads || '-')}</b></span>
+          </div>
+          ${(v.images && v.images.length) ? `
+            <div class="flex items-center gap-1.5">
+              ${v.images.map(u => `<img src="${esc(u)}" onclick="openLightbox('${esc(u)}')" class="w-12 h-12 rounded-lg object-cover border border-slate-200 cursor-zoom-in" />`).join('')}
+            </div>
+          ` : ''}
+          ${v.notes ? `<p class="text-slate-600 leading-relaxed">${esc(v.notes)}</p>` : ''}
+        </div>
+      `).join('');
+    }
+
+    // =========================================================================
+    // 9. TAB 6: SALES SCRIPTS (WITH DELETE & STAR TO SOP)
+    // =========================================================================
+    const SCRIPT_CATS = ['全部', '破冰与需求采集', '信任背书与防骗说明', '价格与规则解释', '新产品应答', '高频异议与FAQ', '防限流合规话术'];
+    window.setScriptCat = (c) => { state.scriptCat = c; renderScriptsTab(); };
+
+    function renderScriptsTab() {
+      document.getElementById('script-cat-bar').innerHTML = SCRIPT_CATS.map(c => `
+        <button onclick="setScriptCat('${c}')" class="px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition ${state.scriptCat === c ? 'bg-slate-900 text-white' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}">${c}</button>
+      `).join('');
+
+      const list = state.scriptCat === '全部' ? state.scripts : state.scripts.filter(s => s.category === state.scriptCat);
+      document.getElementById('scripts-container').innerHTML = list.map(s => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2.5 flex flex-col justify-between">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-alpine-50 text-alpine-700">${esc(s.category)}</span>
+                <h4 class="text-sm font-bold text-slate-900 mt-1">${esc(s.title)}</h4>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="toggleStarScript('${s.id}')" class="px-2 py-1 rounded-lg text-[11px] font-medium border ${s.inSop ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-500 border-slate-200'}">
+                  ${s.inSop ? '⭐ 已入 SOP' : '☆ 加入 SOP'}
+                </button>
+                <button onclick="openScriptModal('${s.id}')" class="p-1.5 text-slate-400 hover:text-alpine-600 rounded-lg" title="编辑"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
+                <button onclick="requestDelete('script', '${s.id}', '${esc(s.title)}')" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg" title="删除"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+            <div class="text-xs text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-100">${esc(s.content)}</div>
+          </div>
+          <button onclick="copyScriptById('${s.id}')" class="w-full py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs font-semibold transition">📋 一键复制话术</button>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    window.copyScriptById = (id) => { const s = state.scripts.find(x => x.id === id); if (s) copyText(s.content, '话术已复制'); };
+    window.toggleStarScript = async (id) => {
+      try {
+        const updated = await api(`/api/scripts/${encodeURIComponent(id)}/star`, { method: 'PATCH' });
+        const idx = state.scripts.findIndex(x => x.id === id);
+        if (idx >= 0) state.scripts[idx] = updated;
+        renderScriptsTab();
+        showToast(updated.inSop ? '⭐ 已同步至代理商 SOP' : '已从 SOP 移除');
+      } catch (err) {
+        showToast(`操作失败：${err.message}`);
+      }
+    };
+    window.openScriptModal = (id = null) => {
+      if (id) {
+        const s = state.scripts.find(x => x.id === id);
+        document.getElementById('sm-id').value = s.id;
+        document.getElementById('sm-cat').value = s.category;
+        document.getElementById('sm-title').value = s.title;
+        document.getElementById('sm-content').value = s.content;
+        document.getElementById('sm-sop').checked = !!s.inSop;
+      } else {
+        document.getElementById('sm-id').value = '';
+        document.getElementById('sm-title').value = '';
+        document.getElementById('sm-content').value = '';
+        document.getElementById('sm-sop').checked = true;
+      }
+      document.getElementById('script-modal').classList.remove('hidden');
+    };
+    window.saveScript = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('sm-id').value || `sc-${Date.now()}`;
+      const obj = {
+        id,
+        category: document.getElementById('sm-cat').value,
+        title: document.getElementById('sm-title').value.trim(),
+        content: document.getElementById('sm-content').value.trim(),
+        inSop: document.getElementById('sm-sop').checked
+      };
+      try {
+        const saved = await api('/api/scripts', { method: 'POST', body: JSON.stringify(obj) });
+        const idx = state.scripts.findIndex(x => x.id === saved.id);
+        if (idx >= 0) state.scripts[idx] = saved; else state.scripts.unshift(saved);
+        closeModal('script-modal');
+        renderScriptsTab();
+        showToast('💾 话术已保存到数据库');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+
+    // =========================================================================
+    // 10. TAB 7: AGENT SOP
+    // =========================================================================
+    function renderSopTab() {
+      const modsHtml = state.sopModules.map(m => {
+        const isEd = state.editingSopId === m.id;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">${esc(m.title)}</h3>
+              ${isEd
+                ? `<div class="flex gap-1.5 shrink-0"><button onclick="cancelSopEdit()" class="px-2.5 py-1 text-xs bg-slate-100 rounded-lg">取消</button><button onclick="saveSopEdit('${m.id}')" class="px-2.5 py-1 text-xs bg-alpine-600 text-white rounded-lg">保存</button></div>`
+                : `<button onclick="startSopEdit('${m.id}')" class="shrink-0 px-2.5 py-1 text-xs text-slate-500 hover:text-alpine-700 bg-slate-50 border border-slate-200 rounded-lg">编辑</button>`
+              }
+            </div>
+            ${isEd
+              ? `<textarea id="sop-ed-${m.id}" rows="8" class="w-full p-3 text-xs border border-alpine-300 rounded-xl leading-relaxed">${esc(m.content)}</textarea>`
+              : `<div class="text-xs sm:text-sm text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 p-3.5 rounded-xl border border-slate-100">${esc(m.content)}</div>`
+            }
+          </div>
+        `;
+      }).join('');
+
+      const starred = state.scripts.filter(s => s.inSop);
+      const m5Html = `
+        <div class="bg-white rounded-2xl border border-alpine-200 p-4 sm:p-5 shadow-2xs space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">⭐ 模块 5：精选必背销售话术（自动同步 ${starred.length} 条）</h3>
+            <button onclick="switchTab('scripts')" class="text-xs text-alpine-600 font-semibold hover:underline">去话术区管理</button>
+          </div>
+          <div class="space-y-2.5">
+            ${starred.map((s, i) => `
+              <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 space-y-1">
+                <div class="flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-800">${i + 1}. 【${esc(s.category)}】${esc(s.title)}</span>
+                  <button onclick="copyScriptById('${s.id}')" class="text-alpine-600 font-medium">复制</button>
+                </div>
+                <p class="text-xs text-slate-600 whitespace-pre-line leading-relaxed">${esc(s.content)}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+      document.getElementById('sop-container').innerHTML = modsHtml + m5Html;
+    }
+
+    window.startSopEdit = (id) => { state.editingSopId = id; renderSopTab(); };
+    window.cancelSopEdit = () => { state.editingSopId = null; renderSopTab(); };
+    window.saveSopEdit = async (id) => {
+      const m = state.sopModules.find(x => x.id === id);
+      if (!m) return;
+      const content = document.getElementById(`sop-ed-${id}`).value.trim();
+      try {
+        const updated = await api(`/api/sop/${encodeURIComponent(id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ title: m.title, content })
+        });
+        m.content = updated.content;
+        state.editingSopId = null;
+        renderSopTab();
+        showToast('💾 SOP 模块已更新');
+      } catch (err) {
+        showToast(`更新失败：${err.message}`);
+      }
+    };
+
+    function buildSopMd() {
+      let md = `# 北美滑雪研究所｜代理商培训 SOP 手册\n\n> 导出日期：${new Date().toISOString().slice(0, 10)}\n\n---\n\n`;
+      state.sopModules.forEach(m => { md += `## ${m.title}\n\n${m.content}\n\n---\n\n`; });
+      md += `## 模块 5：精选必背销售话术\n\n`;
+      state.scripts.filter(s => s.inSop).forEach((s, i) => { md += `### ${i + 1}. 【${s.category}】${s.title}\n\n${s.content}\n\n`; });
+      return md;
+    }
+    window.copyFullSop = () => copyText(buildSopMd(), '完整 SOP 已复制');
+    window.exportSopMarkdown = () => {
+      window.location.href = '/api/sop/export';
+      showToast('正在导出 SOP Markdown...');
+    };
+
+    // =========================================================================
+    // 11. NATIVE IN-SCREENSHOT RED-BOX COVER MAKER
+    // =========================================================================
+    let coverImg = null;
+    let dragTarget = null; // 'box1' | 'box2' | 'text'
+    let dragOffset = { x: 0, y: 0 };
+    let textBounds = { left: 0, top: 0, right: 0, bottom: 0 };
+
+    window.openCoverMaker = (prefillNote = '') => {
+      if (prefillNote) document.getElementById('cm-note').value = prefillNote;
+      document.getElementById('cover-modal').classList.remove('hidden');
+      drawCoverCanvas();
+      lucide.createIcons();
+    };
+
+    window.handleCoverImageUpload = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => { coverImg = img; drawCoverCanvas(); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+
+    function drawStraightRedArrow(ctx, x0, y0, x1, y1, lineW, headLen, headW) {
+      const dx = x1 - x0, dy = y1 - y0;
+      const len = Math.hypot(dx, dy);
+      if (len < 1) return;
+      const ux = dx / len, uy = dy / len;
+      const px = -uy, py = ux;
+      const sx = x1 - ux * (headLen * 0.85), sy = y1 - uy * (headLen * 0.85);
+
+      ctx.strokeStyle = '#f0444e';
+      ctx.lineWidth = lineW;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+
+      const bx = x1 - ux * headLen, by = y1 - uy * headLen;
+      const hw = headW / 2;
+      ctx.fillStyle = '#f0444e';
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(bx + px * hw, by + py * hw);
+      ctx.lineTo(bx - px * hw, by - py * hw);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function getCoverBox(prefix, W, H) {
+      const xPct = +document.getElementById(`${prefix}x`).value;
+      const yPct = +document.getElementById(`${prefix}y`).value;
+      const wPct = +document.getElementById(`${prefix}w`).value;
+      const hPct = +document.getElementById(`${prefix}h`).value;
+      return {
+        x: Math.round((xPct / 100) * W),
+        y: Math.round((yPct / 100) * H),
+        w: Math.round((wPct / 100) * W),
+        h: Math.round((hPct / 100) * H)
+      };
+    }
+
+    window.drawCoverCanvas = () => {
+      const canvas = document.getElementById('cover-canvas');
+      if (coverImg) {
+        if (coverImg.width < 900) {
+          canvas.width = 960;
+          canvas.height = Math.round(coverImg.height * (960 / coverImg.width));
+        } else {
+          canvas.width = coverImg.width;
+          canvas.height = coverImg.height;
+        }
+      } else {
+        canvas.width = 780;
+        canvas.height = 1400;
+      }
+
+      const W = canvas.width, H = canvas.height;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, W, H);
+
+      if (coverImg) {
+        ctx.drawImage(coverImg, 0, 0, W, H);
+      } else {
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([14, 10]);
+        ctx.strokeRect(24, 24, W - 48, H - 48);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '600 32px "Microsoft YaHei", Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('请在左侧上传官网价格截图', W / 2, H * 0.25);
+      }
+
+      const noteLines = (document.getElementById('cm-note').value || '').split('\n');
+      const fs = Math.round((+document.getElementById('cm-fontsize').value || 46) * (W / 960));
+      ctx.font = `500 ${fs}px "Microsoft YaHei", "PingFang SC", Inter, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const lineH = fs * 1.24;
+      const maxLineW = Math.max(...noteLines.map(l => ctx.measureText(l).width), 40);
+      const totalH = Math.max(lineH, noteLines.length * lineH);
+      let tx = (+document.getElementById('cm-tx').value / 100) * W;
+      let ty = (+document.getElementById('cm-ty').value / 100) * H;
+      tx = Math.max(maxLineW / 2 + 12, Math.min(W - maxLineW / 2 - 12, tx));
+      ty = Math.max(totalH / 2 + 12, Math.min(H - totalH / 2 - 12, ty));
+      textBounds = { left: tx - maxLineW / 2, right: tx + maxLineW / 2, top: ty - totalH / 2, bottom: ty + totalH / 2 };
+
+      const show1 = document.getElementById('cm-showbox1').checked;
+      const show2 = document.getElementById('cm-showbox2').checked;
+      const showArrow = document.getElementById('cm-arrow').checked;
+      const strokeW = Math.max(4, Math.round(W * 0.008));
+      const boxes = [];
+      if (show1) boxes.push(getCoverBox('cm-b1', W, H));
+      if (show2) boxes.push(getCoverBox('cm-b2', W, H));
+
+      ctx.strokeStyle = '#f0444e';
+      ctx.lineWidth = strokeW;
+      boxes.forEach((b, idx) => {
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+        if (showArrow) {
+          const boxCx = b.x + b.w / 2;
+          const x0 = boxCx <= tx ? b.x + b.w + 6 : b.x - 6;
+          const y0 = b.y + b.h * 0.25;
+          const x1 = boxCx <= tx ? Math.max(x0 + 24, textBounds.left - 16) : Math.min(x0 - 24, textBounds.right + 16);
+          const y1 = Math.min(textBounds.bottom - 4, Math.max(textBounds.top + 8, ty + (idx * 24 - 8)));
+          drawStraightRedArrow(ctx, x0, y0, x1, y1, Math.max(3, Math.round(W * 0.0046)), Math.max(18, W * 0.032), Math.max(13, W * 0.022));
+        }
+      });
+
+      ctx.fillStyle = '#f0444e';
+      noteLines.forEach((line, i) => {
+        const ly = ty - ((noteLines.length - 1) * lineH) / 2 + i * lineH;
+        ctx.fillText(line, tx, ly);
+      });
+    };
+
+    function setupCoverDrag() {
+      const canvas = document.getElementById('cover-canvas');
+      const getPos = (e) => {
+        const r = canvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: (cx - r.left) * (canvas.width / r.width), y: (cy - r.top) * (canvas.height / r.height) };
+      };
+      const start = (e) => {
+        const p = getPos(e);
+        const W = canvas.width, H = canvas.height;
+        const b1 = getCoverBox('cm-b1', W, H);
+        const b2 = getCoverBox('cm-b2', W, H);
+        if (document.getElementById('cm-showbox1').checked && p.x >= b1.x && p.x <= b1.x + b1.w && p.y >= b1.y && p.y <= b1.y + b1.h) {
+          dragTarget = 'box1';
+          dragOffset = { x: p.x - b1.x, y: p.y - b1.y };
+        } else if (document.getElementById('cm-showbox2').checked && p.x >= b2.x && p.x <= b2.x + b2.w && p.y >= b2.y && p.y <= b2.y + b2.h) {
+          dragTarget = 'box2';
+          dragOffset = { x: p.x - b2.x, y: p.y - b2.y };
+        } else if (p.x >= textBounds.left - 16 && p.x <= textBounds.right + 16 && p.y >= textBounds.top - 16 && p.y <= textBounds.bottom + 16) {
+          dragTarget = 'text';
+          dragOffset = { x: p.x - (textBounds.left + textBounds.right) / 2, y: p.y - (textBounds.top + textBounds.bottom) / 2 };
+        }
+      };
+      const move = (e) => {
+        if (!dragTarget) return;
+        e.preventDefault();
+        const p = getPos(e);
+        const W = canvas.width, H = canvas.height;
+        if (dragTarget === 'box1' || dragTarget === 'box2') {
+          const prefix = dragTarget === 'box1' ? 'cm-b1' : 'cm-b2';
+          const nx = Math.max(1, Math.min(90, Math.round(((p.x - dragOffset.x) / W) * 100)));
+          const ny = Math.max(1, Math.min(90, Math.round(((p.y - dragOffset.y) / H) * 100)));
+          document.getElementById(`${prefix}x`).value = nx;
+          document.getElementById(`${prefix}y`).value = ny;
+        } else if (dragTarget === 'text') {
+          document.getElementById('cm-tx').value = Math.max(10, Math.min(90, Math.round(((p.x - dragOffset.x) / W) * 100)));
+          document.getElementById('cm-ty').value = Math.max(8, Math.min(92, Math.round(((p.y - dragOffset.y) / H) * 100)));
+        }
+        drawCoverCanvas();
+      };
+      const end = () => { dragTarget = null; };
+      canvas.addEventListener('mousedown', start);
+      window.addEventListener('mousemove', move);
+      window.addEventListener('mouseup', end);
+      canvas.addEventListener('touchstart', start, { passive: false });
+      canvas.addEventListener('touchmove', move, { passive: false });
+      canvas.addEventListener('touchend', end);
+    }
+
+    window.exportCoverPng = () => {
+      const a = document.createElement('a');
+      a.download = `原生红框标注图_${new Date().toISOString().slice(0, 10)}.png`;
+      a.href = document.getElementById('cover-canvas').toDataURL('image/png');
+      a.click();
+      showToast('高清原图标注 PNG 已导出');
+    };
+
+    // =========================================================================
+    // 12. BOOTSTRAP
+    // =========================================================================
+    switchImporterChannel(1);
+    setupCoverDrag();
+    switchTab('xhs');
+    loadBootstrap();
+    connectSSE();
+  </script>
+</body>
+</html>

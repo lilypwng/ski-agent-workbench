@@ -1,0 +1,37 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite Database & Runtime Artifacts
+data/workbench.db
+data/workbench.db-wal
+data/workbench.db-shm
+data/uploads/*
+!data/uploads/.gitkeep
+data/intel/*.log
+data/intel/raw_screenshots/
+data/intel/20*/
+data/drafts/20*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Legacy & Local Reference Screenshots (kept local only)
+v3_6.html
+*.png
+!assets/docs/*.png
+北美滑雪研究所_代理商SOP_*.md
