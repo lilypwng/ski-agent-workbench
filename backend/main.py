@@ -903,7 +903,91 @@ async def ai_viral_analyze(
         raise HTTPException(status_code=502, detail=f"AI 爆款拆解失败: {exc}")
 
 
-# ==================== AUTOMATED DAILY PIPELINE: INTEL -> COMPLIANT POSTS ====================
+# ==================== AUTOMATED DAILY PIPELINE: BRIEFING & COMPLIANT POSTS ====================
+
+@app.post("/api/ingest/daily-briefing")
+async def generate_daily_ops_briefing(
+    payload: dict[str, Any] = Body(default={}),
+    _actor: AuthUser = Depends(require_admin_or_ingest_token),
+) -> dict[str, Any]:
+    """
+    Search past-24h web & social dynamics (via Gemini Google Search Grounding) + combine today's
+    scraped Epic resort snow conditions to produce the 4-part Operations & Acquisition Briefing.
+    """
+    store.init_and_seed()
+    force = bool(payload.get("force", False))
+    intel_list = store.list_intel()
+    snow_intel = next((x for x in intel_list if not str(x.get("id", "")).startswith("briefing-")), None)
+    target_date = str(
+        payload.get("date")
+        or (snow_intel.get("date") if snow_intel else "")
+        or datetime.now().strftime("%Y-%m-%d")
+    ).strip()
+    briefing_id = f"briefing-{target_date}"
+
+    if not force:
+        existing = next((x for x in intel_list if x.get("id") == briefing_id), None)
+        if existing:
+            return {"skipped": True, "briefing": existing}
+
+    cfg = store.get_config()
+    api_key = store.get_gemini_api_key()
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail="尚未在工作台「⚙️ API配置」中设置有效的 Gemini API Key，无法自动生成每日运营与获客简报。",
+        )
+
+    snow_context = (
+        f"【工作台已实采的当日 P1/P2 雪场官网雪况（{snow_intel.get('fetchTime', '')}）】：\n{snow_intel.get('resortsText', '')}"
+        if snow_intel
+        else "（今日尚未运行雪场官网爬虫，请直接结合 Google 实时搜索核实当日雪况）"
+    )
+
+    briefing_prompt = f"""今天是 {target_date}。请检索过去 24 小时最新全网公开动态，并结合下方实采雪况，为「北美滑雪研究所」小红书矩阵输出一份高质量、可直接指导当日选题的《每日运营与获客简报》：
+
+{snow_context}
+
+请严格按以下 4 大模块输出清晰的结构化简报（不要空泛套话，必须给出具体雪场、具体规则细节与可直接落地的标题）：
+1）【Vail 及北美 Epic 热门雪场最新雪况 + Peak Dates / Friend Ticket 规则动态】
+   - 汇总 Vail、Park City、Breckenridge、Beaver Creek、Heavenly、Whistler 等最新降雪/降温/开放动态（严禁编造未获取的数据）。
+   - 梳理当前雪季 Epic Restricted Peak Dates（11/27-28、12/26-31、1/16、2/13-14）以及 Epic Friend Ticket 最新计费、50% off 成人窗口价规则、Direct-to-Lift 手机激活/窗口核验要求、退改截止（票面最后一天 17:00 MT）与抵扣次年季卡的讨论热点与雪友常见误区。
+2）【小红书近期北美滑雪 & 留学生组局热门选题与高频搜索词】
+   - 提炼当前时间节点（如圣诞/跨年/寒假/周末粉雪）小红书北美留学生及华人雪友的高频搜索词（10-15 个）与高互动组局/避坑切入点。
+3）【小红书最新私信/评论区引流、票务交易合规与限流红线提醒】
+   - 结合小红书《交易导流违规管理细则》及近期风控重点，明确提醒评论区/私信/主页/群聊严禁出现的导流词、变形谐音与站外交易诱导行为，给出安全互动承接动作。
+4）【5-10 个面向北美留学生及华人群体的高转化选题与标题建议】
+   - 给出 8 个左右可直接拍板成稿的高点击、去广告味选题（每个包含：目标雪场、痛点切入点、合规标题建议、自然带出的大白话产品方向；注意严禁出现 A/B/C/D 等内部代号，也严禁出现私我/加V/最低价等违禁词）。"""
+
+    try:
+        res = await call_gemini_with_fallback(
+            parts=[{"text": briefing_prompt}],
+            system_instruction="你是「北美滑雪研究所」首席增长与合规运营主编，擅长结合北美雪场实时动态与小红书最新风控规则制定高转化内容策略。",
+            model_chain=cfg["modelChain"],
+            api_key=api_key,
+            json_mode=False,
+            enable_google_search=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"运营简报生成失败: {exc}")
+
+    briefing_item = {
+        "id": briefing_id,
+        "date": target_date,
+        "fetchTime": f"{datetime.now().strftime('%Y-%m-%d %H:%M')} 实时检索简报 ({res['modelUsed']})",
+        "summary": f"📊 【每日运营与获客简报｜{target_date}】含 Epic 最新雪况与 Friend Ticket 热点、小红书高频搜索词、最新引流限流红线及 5-10 个高转化选题建议",
+        "resortsText": res["text"],
+    }
+    saved = store.upsert_intel(briefing_item)
+    await broker.broadcast("intel", "upsert", saved["id"])
+    return {
+        "skipped": False,
+        "modelUsed": res["modelUsed"],
+        "briefing": saved,
+    }
+
 
 @app.post("/api/ingest/auto-generate")
 async def auto_generate_daily_posts(
@@ -911,13 +995,13 @@ async def auto_generate_daily_posts(
     _actor: AuthUser = Depends(require_admin_or_ingest_token),
 ) -> dict[str, Any]:
     """
-    Generate daily Xiaohongshu + Xianyu posts directly from the latest real-time snow & policy intel,
-    enforce compliance (with 1 automatic rewrite retry if needed), and publish to the workbench.
+    Generate daily Xiaohongshu + Xianyu posts directly from the latest real-time snow intel
+    AND today's Operations & Acquisition Briefing, enforce compliance, and publish to the workbench.
     """
     store.init_and_seed()
     intel_id = str(payload.get("intelId") or "").strip()
     force = bool(payload.get("force", False))
-    xhs_count = max(1, min(3, int(payload.get("xhsCount", 2))))
+    xhs_count = max(1, min(4, int(payload.get("xhsCount", 2))))
     xianyu_count = max(0, min(2, int(payload.get("xianyuCount", 1))))
 
     intel_list = store.list_intel()
@@ -926,13 +1010,19 @@ async def auto_generate_daily_posts(
         target_intel = payload["intel"]
     elif intel_id:
         target_intel = next((x for x in intel_list if x.get("id") == intel_id), None)
-    elif intel_list:
-        target_intel = intel_list[0]
+    else:
+        target_intel = next((x for x in intel_list if not str(x.get("id", "")).startswith("briefing-")), None)
+        if not target_intel and intel_list:
+            target_intel = intel_list[0]
 
     if not target_intel:
         raise HTTPException(status_code=400, detail="情报池暂无可用雪场情报，请先执行一次实时抓取。")
 
     target_date = str(target_intel.get("date") or datetime.now().strftime("%Y-%m-%d")).strip()
+    briefing_doc = next((x for x in intel_list if x.get("id") == f"briefing-{target_date}"), None)
+    if not briefing_doc:
+        briefing_doc = next((x for x in intel_list if str(x.get("id", "")).startswith("briefing-")), None)
+
     if not force:
         existing_auto = [
             p
@@ -946,6 +1036,7 @@ async def auto_generate_daily_posts(
                 "date": target_date,
                 "createdCount": 0,
                 "ids": [p["id"] for p in existing_auto],
+                "createdPosts": existing_auto,
             }
 
     cfg = store.get_config()
@@ -964,21 +1055,23 @@ async def auto_generate_daily_posts(
         f"政策摘要：{target_intel.get('summary', '')}\n"
         f"各雪场实时雪况与开放状态：\n{target_intel.get('resortsText', '')}"
     )
+    if briefing_doc:
+        intel_context += f"\n\n【当日运营与获客简报（优先从中挑选最高转化选题切入）】：\n{briefing_doc.get('resortsText', '')[:4500]}"
 
-    gen_prompt = f"""请基于以下【当日真实采集的北美雪场实时情报】，自动策划并生成今日可上架帖子：
+    gen_prompt = f"""请基于以下【当日真实采集的北美雪场实时情报与运营获客简报】，自动策划并生成今日可上架高质量帖子：
 {intel_context}
 
 【任务要求】：
-1. 生成 {xhs_count} 篇小红书自取笔记 + {xianyu_count} 篇闲鱼商品文案（不同帖子请选择不同雪场或不同切入点，避免同质化）：
-   - 第 1 篇小红书：优先挑选上方情报中「真实抓到新雪量/开放率/雪底亮眼」的核心雪场作为切入点，写「每日雪况 / 政策与票务」痛点，自然带出官方亲友折扣票或旅行社优惠雪票（低至 5 折，具体以实时报价和房态为准）。
-   - 第 2 篇小红书（如需要）：结合当前旺季（圣诞/元旦/寒假）窗口价或住宿痛点，选另一个热门雪场（如 Vail / Whistler / Park City / Heavenly / Breckenridge），写「酒店与套餐」或「攻略种草」，自然带出雪场酒店或酒店+雪票打包（总价低至 5 折，最晚入住前 7 天预订，具体以实时报价和房态为准）。
+1. 生成 {xhs_count} 篇小红书自取笔记 + {xianyu_count} 篇闲鱼商品文案（不同帖子必须选择不同雪场或不同痛点切入，严禁同质化）：
+   - 第 1 篇小红书：优先挑选当日新雪量/雪况最亮眼的雪场（或 Peak Dates 限流/窗口高价痛点），写「每日雪况 / 政策与票务」，自然带出官方亲友折扣票或旅行社优惠雪票（低至 5 折，具体以实时报价和房态为准）。
+   - 第 2 篇小红书（如需要）：面向北美留学生/华人寒假与节假日组局住宿痛点，选另一个热门雪场（如 Vail / Whistler Blackcomb / Park City / Heavenly / Breckenridge），写「酒店与套餐」或「攻略种草」，自然带出雪场酒店或酒店+雪票打包（总价低至 5 折，最晚入住前 7 天预订，具体以实时报价和房态为准）。
    - 闲鱼文案（如需要）：高效交易向结构化文案，清晰写明雪场中英文名、低至 5 折、具体以实时报价和房态为准、实名出票发本人邮箱带 Barcode、拍前核价。
-2. 【数据真实性铁律】：严禁编造任何未获取的雪况数字或官网票价！如果某雪场字段标注为「未获取」，绝对不要在文中编造该雪场的降雪量或开放率，改以真实抓到的其他字段或真实旺季痛点切入。
+2. 【数据真实性铁律】：严禁编造任何未获取的雪况数字或官网票价！如果某雪场字段标注为「未获取」，绝不可编造该字段数值。
 3. 【绝对合规红线】：
    - 标题与正文中严禁出现任何内部编号（严禁出现 产品A/B/C/D、A+D、B+C、内部渠道、A渠道 等字样），一律用客户听得懂的大白话！
    - 严禁出现违禁词：保证有房、官方授权、官方合作、最低价、全网第一、私我、私信我、加V、微信、VX、卖票、转账、代购、老铁们、老炮儿、Logo。
    - 每篇正文都必须包含完整免责声明：「具体以实时报价和房态为准」。
-   - 小红书文末引导评论区留下【雪场 + 日期 + 天数/人数】，封面建议采用原生官网价格截图红框标注风（严禁出现 Vail/Epic 官方 Logo）。
+   - 小红书文末引导评论区留下【雪场 + 日期 + 天数/人数】，封面采用原生官网票价截图内红框标注风（零官方Logo），并为每篇小红书提供 2 行极简封面红字 `coverNote`（例如 `"圣诞周千万别硬买\\n！！！"`，每行不超过 9 个字）。
 
 请严格返回 JSON 对象：
 {{
@@ -986,10 +1079,11 @@ async def auto_generate_daily_posts(
     {{
       "platform": "xhs" 或 "xianyu",
       "tier": "P1" 或 "P2",
-      "resort": "雪场英文名（如 Vail / Whistler Blackcomb / Heavenly）",
+      "resort": "标准雪场英文名（Vail / Whistler Blackcomb / Park City / Breckenridge / Beaver Creek / Heavenly / Keystone / Northstar / Kirkwood / Stowe）",
       "category": "每日雪况" | "政策与票务" | "酒店与套餐" | "攻略种草",
       "product": "仅用于工作台内部筛选标签：C / B+C / A+D / A（绝不能出现在title或body中）",
       "coverSuggestion": "原生红框封面建议（无官方Logo）",
+      "coverNote": "两行截图内极简红字标注（用\\n换行，如：圣诞窗口价太狠\\n千万别硬买！）",
       "title": "吸引点击且合规的标题",
       "body": "完整正文与标签"
     }}
@@ -1014,6 +1108,7 @@ async def auto_generate_daily_posts(
         raise HTTPException(status_code=502, detail=f"AI 自动生成失败: {exc}")
 
     created: list[dict[str, Any]] = []
+    cover_tasks: list[dict[str, str]] = []
     skipped_noncompliant: list[dict[str, Any]] = []
     compliance_reports: list[dict[str, Any]] = []
 
@@ -1027,7 +1122,6 @@ async def auto_generate_daily_posts(
 
         chk = inspect_text(f"{title}\n{body}")
         if not chk["ok"]:
-            # Attempt 1 automatic compliance rewrite via Gemini
             fix_prompt = (
                 "以下文案未通过合规质检，请在不改变原意和真实数据的前提下修复全部违规项，返回严格 JSON {\"title\": \"...\", \"body\": \"...\"}：\n"
                 f"违规详情：{json.dumps(chk, ensure_ascii=False)}\n"
@@ -1055,8 +1149,9 @@ async def auto_generate_daily_posts(
             continue
 
         platform = "xianyu" if raw.get("platform") == "xianyu" else "xhs"
-        resort = str(raw.get("resort") or "Epic").strip()
+        resort = str(raw.get("resort") or "Vail").strip()
         category = str(raw.get("category") or "每日雪况").strip()
+        cover_note = str(raw.get("coverNote") or "圣诞旺季别硬买\n！！！").strip()
         post_obj = {
             "id": f"{platform}-daily-{target_date}-{idx + 1}-{uuid.uuid4().hex[:6]}",
             "platform": platform,
@@ -1081,6 +1176,8 @@ async def auto_generate_daily_posts(
         }
         saved = store.upsert_post(post_obj)
         created.append(saved)
+        if platform == "xhs":
+            cover_tasks.append({"postId": saved["id"], "resort": resort, "coverNote": cover_note})
         compliance_reports.append({"id": saved["id"], "title": title, **chk})
 
     if created:
@@ -1090,9 +1187,11 @@ async def auto_generate_daily_posts(
         "skipped": False,
         "date": target_date,
         "intelId": target_intel.get("id", ""),
+        "briefingId": briefing_doc.get("id", "") if briefing_doc else "",
         "modelUsed": res["modelUsed"],
         "createdCount": len(created),
         "ids": [x["id"] for x in created],
+        "coverTasks": cover_tasks,
         "complianceSummary": compliance_reports,
         "skippedNonCompliant": skipped_noncompliant,
     }

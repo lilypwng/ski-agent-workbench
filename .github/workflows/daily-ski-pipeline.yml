@@ -3,12 +3,12 @@ name: Daily Ski Intel & Auto Post Pipeline
 on:
   schedule:
     # 每天 14:00 UTC 自动运行（美西冬令时 06:00 / 夏令时 07:00，北京时间 22:00）
-    # 北美各大雪场完成晨间雪况更新后第一时间抓取并生成当日合规帖子
+    # 串联：1) 抓11家雪场实时雪况 -> 2) 检索生成《每日运营与获客简报》 -> 3) 生成合规帖子 -> 4) 自动截取官网票价合成红框封面
     - cron: "0 14 * * *"
   workflow_dispatch:
     inputs:
       force:
-        description: "强制重新生成今日帖子（即使今日已自动生成过）"
+        description: "强制重新生成今日简报与帖子（即使今日已生成过）"
         required: false
         default: "false"
         type: choice
@@ -19,7 +19,7 @@ on:
 jobs:
   daily-pipeline:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -29,15 +29,17 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Install automation dependencies
+      - name: Install Chinese fonts & automation dependencies
         run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-noto-cjk
           python -m pip install --upgrade pip
           pip install httpx playwright Pillow
 
       - name: Install Playwright Chromium
         run: playwright install --with-deps chromium
 
-      - name: Run daily snow scrape & auto-post pipeline
+      - name: Run daily snow scrape, ops briefing, auto-post & red-box cover pipeline
         env:
           WORKBENCH_URL: ${{ secrets.WORKBENCH_URL || 'https://ski-workbench.cloud.run' }}
           WORKBENCH_INGEST_TOKEN: ${{ secrets.WORKBENCH_INGEST_TOKEN }}

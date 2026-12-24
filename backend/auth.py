@@ -106,6 +106,7 @@ def _extract_bearer(authorization: str | None) -> str:
 
 def get_current_user(
     authorization: str | None = Header(default=None),
+    x_ingest_token: str | None = Header(default=None, alias="X-Ingest-Token"),
     token: str | None = Query(default=None),
 ) -> AuthUser:
     if not is_auth_enabled():
@@ -116,6 +117,17 @@ def get_current_user(
             photo_url="",
             role="admin",
         )
+    if x_ingest_token:
+        expected = store.get_ingest_token()
+        if expected and x_ingest_token.strip() == expected:
+            return AuthUser(
+                uid="ingest-bot",
+                email=ADMIN_EMAIL,
+                display_name="自动入库脚本",
+                photo_url="",
+                role="admin",
+            )
+        raise HTTPException(status_code=401, detail="X-Ingest-Token 无效")
     raw_token = _extract_bearer(authorization) or (token or "").strip()
     return verify_firebase_token(raw_token)
 

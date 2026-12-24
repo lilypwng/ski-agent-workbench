@@ -57,12 +57,19 @@ ANTIBOT_MARKERS = (
     "attention required! | cloudflare",
 )
 
-# Clean Regular/Medium Chinese sans-serif fonts matching the reference markup style
+# Clean Regular/Medium/Bold Chinese sans-serif fonts across Windows, Linux (GitHub Actions), and macOS
 FONT_CANDIDATES = [
     Path(r"C:\Windows\Fonts\msyh.ttc"),
     Path(r"C:\Windows\Fonts\Deng.ttf"),
     Path(r"C:\Windows\Fonts\simhei.ttf"),
     Path(r"C:\Windows\Fonts\msyhbd.ttc"),
+    Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc"),
+    Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+    Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc"),
+    Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"),
+    Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
+    Path("/usr/share/fonts/truetype/wqy/wqy-microhei.ttc"),
+    Path("/System/Library/Fonts/PingFang.ttc"),
 ]
 
 MARKUP_RED = (240, 68, 78)  # #F0444E
@@ -215,7 +222,10 @@ def capture_ticket_price_card(
 
             page.evaluate(
                 """() => {
-                    document.querySelectorAll('header, nav, .header, .site-header, [class*="global-nav"], [class*="navbar"]').forEach(el => {
+                    document.querySelectorAll(
+                        'header, nav, .header, .site-header, [class*="global-nav"], [class*="navbar"], ' +
+                        'img[alt*="epic" i], img[alt*="vail" i], [class*="logo" i], svg[aria-label*="logo" i]'
+                    ).forEach(el => {
                         el.style.visibility = 'hidden';
                     });
                 }"""
@@ -503,14 +513,37 @@ def compose_redbox_cover(
 # MODULE 3: WORKBENCH INTEGRATION (ATTACH COVER TO POST)
 # =========================================================================
 
+def upload_cover_to_workbench(
+    cover_path: Path,
+    api_base: str = "http://127.0.0.1:8000",
+    token: str = "",
+) -> str:
+    """Upload local cover PNG to workbench /api/uploads (persists to Firestore on Cloud Run) and return its URL."""
+    base = api_base.rstrip("/")
+    headers = {"X-Ingest-Token": token.strip()} if token.strip() else {}
+    with httpx.Client(timeout=30.0, trust_env=False) as client:
+        with cover_path.open("rb") as fh:
+            resp = client.post(
+                f"{base}/api/uploads",
+                files={"file": (cover_path.name, fh, "image/png")},
+                headers=headers,
+            )
+            resp.raise_for_status()
+            data = resp.json()
+            return str(data.get("url") or f"/uploads/{cover_path.name}")
+
+
 def link_cover_to_workbench(
     cover_url: str,
     post_id: str | None = None,
     resort_name: str | None = None,
     api_base: str = "http://127.0.0.1:8000",
+    token: str = "",
+    cover_file_path: Path | None = None,
 ) -> dict[str, Any] | None:
-    """Associate the generated cover image URL with a workbench post (HTTP first, direct DB fallback)."""
+    """Upload (when remote) and associate the generated cover image URL with a workbench post."""
     base = api_base.rstrip("/")
+    headers = {"X-Ingest-Token": token.strip()} if token.strip() else {}
 
     def _pick_target(posts: list[dict[str, Any]]) -> dict[str, Any] | None:
         target: dict[str, Any] | None = None
@@ -531,21 +564,31 @@ def link_cover_to_workbench(
         return target
 
     try:
-        with httpx.Client(timeout=10.0, trust_env=False) as client:
-            resp = client.get(f"{base}/api/posts")
+        final_cover_url = cover_url
+        if cover_file_path is not None and cover_file_path.exists():
+            final_cover_url = upload_cover_to_workbench(cover_file_path, api_base=base, token=token)
+
+        with httpx.Client(timeout=20.0, trust_env=False) as client:
+            resp = client.get(f"{base}/api/posts", headers=headers)
             resp.raise_for_status()
             target = _pick_target(resp.json())
             if target is None:
                 logger.warning("未在工作台找到匹配帖子 (post_id=%s, resort=%s)，跳过自动关联。", post_id, resort_name)
                 return None
 
-            updated_payload = {**target, "coverImageUrl": cover_url}
-            put_resp = client.put(f"{base}/api/posts/{target['id']}", json=updated_payload)
+            updated_payload = {**target, "coverImageUrl": final_cover_url}
+            put_resp = client.put(
+                f"{base}/api/posts/{target['id']}",
+                json=updated_payload,
+                headers=headers,
+            )
             put_resp.raise_for_status()
             updated = put_resp.json()
-            logger.info("已通过 HTTP 将封面 %s 关联至工作台帖子 %s (%s)", cover_url, updated["id"], updated["title"])
+            logger.info("已通过 HTTP 将封面 %s 关联至工作台帖子 %s (%s)", final_cover_url, updated["id"], updated["title"])
             return updated
     except httpx.RequestError as exc:
+        if base.startswith("https://"):
+            raise
         logger.info("工作台服务未运行 (%s)，切换为离线直写数据库关联封面...", exc)
         if str(BASE_DIR) not in sys.path:
             sys.path.insert(0, str(BASE_DIR))
@@ -571,9 +614,11 @@ def _parse_box(raw: str | None) -> tuple[float, float, float, float] | None:
 
 
 def main() -> int:
+    import os
+
     parser = argparse.ArgumentParser(description="北美滑雪研究所｜官网票价自动截屏 + 截图内极简红框封面合成")
     parser.add_argument("--resort", required=True, help="雪场标识，例如 vail / heavenly / whistler")
-    parser.add_argument("--date", default="2026-12-25", help="目标滑行日期 YYYY-MM-DD (默认 2026-12-25)")
+    parser.add_argument("--date", default="2026-12-26", help="目标滑行日期 YYYY-MM-DD (默认 2026-12-26)")
     parser.add_argument("--note", default=None, help="截图内红字标注（支持 \\n 换行，默认：圣诞周千万别硬买\\n！！！）")
     parser.add_argument("--line1", default=None, help="兼容参数：标注第一行")
     parser.add_argument("--line2", default=None, help="兼容参数：标注第二行")
@@ -584,7 +629,8 @@ def main() -> int:
     parser.add_argument("--box2", default=None, help="红框2归一化坐标 x0,y0,x1,y1 (0..1)")
     parser.add_argument("--text-pos", default=None, help="红字中心归一化坐标 x,y (0..1)")
     parser.add_argument("--no-arrow", action="store_true", help="不绘制红色指示箭头（仅红框+红字）")
-    parser.add_argument("--api-base", default="http://127.0.0.1:8000", help="工作台后端地址")
+    parser.add_argument("--api-base", default=os.environ.get("WORKBENCH_URL", "http://127.0.0.1:8000"), help="工作台后端地址")
+    parser.add_argument("--token", default=os.environ.get("WORKBENCH_INGEST_TOKEN", ""), help="云端工作台 X-Ingest-Token")
     parser.add_argument("--no-link", action="store_true", help="仅合成图片，不自动关联工作台帖子")
     args = parser.parse_args()
 
@@ -651,6 +697,8 @@ def main() -> int:
                 post_id=args.post_id,
                 resort_name=resort_name,
                 api_base=args.api_base,
+                token=args.token,
+                cover_file_path=cover_path,
             )
             if linked:
                 print(f"🔗 已自动关联工作台帖子：{linked['id']} | {linked['title']}")
