@@ -78,6 +78,8 @@ def main() -> int:
             )
             print(json.dumps({"intelUpdated": True, "postsGenerated": 0, "notice": "missing_gemini_api_key"}, ensure_ascii=False))
             return 0
+        if resp.status_code >= 400:
+            logger.error("自动生成帖子接口返回 %d: %s", resp.status_code, resp.text)
         resp.raise_for_status()
         gen_result = resp.json()
 
