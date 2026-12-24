@@ -3,26 +3,38 @@ from __future__ import annotations
 import asyncio
 import base64
 import json
+import logging
+import mimetypes
 import uuid
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from .ai_service import build_effective_system_prompt, call_gemini_with_fallback
+from .auth import (
+    AuthUser,
+    get_current_user,
+    is_auth_enabled,
+    require_admin,
+    require_admin_or_ingest_token,
+    require_member,
+)
 from .compliance import inspect_text
-from .config import ASSETS_DIR, UPLOAD_DIR, WEB_DIR
+from .config import ASSETS_DIR, FIREBASE_CLIENT_CONFIG, UPLOAD_DIR, WEB_DIR
 from .db import store
 from .events import broker
 from .seed_data import SEED_PRODUCTS
 
+logger = logging.getLogger("ski_workbench")
+
 app = FastAPI(
     title="北美滑雪研究所｜多人在线工作台 API",
-    version="4.0.0",
+    version="4.1.0",
 )
 
 app.add_middleware(
@@ -33,30 +45,38 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-app.mount("/uploads", StaticFiles(directory=str(UPLOAD_DIR)), name="uploads")
 if ASSETS_DIR.exists():
     app.mount("/assets", StaticFiles(directory=str(ASSETS_DIR)), name="assets")
+
+_FAVICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+    '<rect width="64" height="64" rx="16" fill="#0284c7"/>'
+    '<path d="M12 46 L28 20 L38 35 L44 26 L52 46 Z" fill="#ffffff"/>'
+    "</svg>"
+)
 
 
 @app.on_event("startup")
 def on_startup() -> None:
-    store.init_and_seed()
+    try:
+        store.init_and_seed()
+    except Exception as exc:
+        logger.warning("Startup init_and_seed deferred: %s", exc)
 
 
-def _save_base64_image(b64_data: str, prefix: str = "cover") -> str:
-    """Persist a base64 or data-URL image to data/uploads and return its /uploads/... URL."""
+def _save_base64_image(b64_data: str, prefix: str = "cover", uploaded_by_uid: str = "") -> str:
+    """Persist a base64 or data-URL image via the active store and return its /uploads/... URL."""
     raw = b64_data.strip()
-    ext = "png"
+    ext = ".png"
     if raw.startswith("data:") and "," in raw:
         header, raw = raw.split(",", 1)
         if "jpeg" in header or "jpg" in header:
-            ext = "jpg"
+            ext = ".jpg"
         elif "webp" in header:
-            ext = "webp"
+            ext = ".webp"
     binary = base64.b64decode(raw)
-    filename = f"{prefix}-{uuid.uuid4().hex[:12]}.{ext}"
-    (UPLOAD_DIR / filename).write_bytes(binary)
-    return f"/uploads/{filename}"
+    saved = store.save_upload(binary, ext=ext, prefix=prefix, uploaded_by_uid=uploaded_by_uid)
+    return saved["url"]
 
 
 @app.get("/")
@@ -70,33 +90,136 @@ def serve_index() -> FileResponse:
     )
 
 
+@app.get("/favicon.ico")
+def serve_favicon() -> Response:
+    return Response(
+        content=_FAVICON_SVG,
+        media_type="image/svg+xml",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
+@app.get("/firebase-applet-config.json")
+def serve_firebase_client_config() -> JSONResponse:
+    if not FIREBASE_CLIENT_CONFIG:
+        return JSONResponse(status_code=404, content={"detail": "Firebase client config not configured"})
+    public_keys = (
+        "apiKey",
+        "appId",
+        "authDomain",
+        "messagingSenderId",
+        "projectId",
+        "projectNumber",
+        "storageBucket",
+        "firestoreDatabaseId",
+    )
+    payload = {k: FIREBASE_CLIENT_CONFIG[k] for k in public_keys if k in FIREBASE_CLIENT_CONFIG}
+    return JSONResponse(content=payload, headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/uploads/{filename}")
+def serve_uploaded_image(filename: str) -> Response:
+    safe_name = Path(filename).name
+    if safe_name != filename or ".." in filename:
+        raise HTTPException(status_code=400, detail="无效的文件名")
+
+    local_path = UPLOAD_DIR / safe_name
+    if local_path.exists() and local_path.is_file():
+        mime, _ = mimetypes.guess_type(str(local_path))
+        return Response(
+            content=local_path.read_bytes(),
+            media_type=mime or "image/png",
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    stored = store.get_upload(safe_name)
+    if stored is None:
+        raise HTTPException(status_code=404, detail="图片不存在")
+    content, mime = stored
+    return Response(
+        content=content,
+        media_type=mime,
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
+
+
 @app.get("/health")
 def health_check() -> dict[str, Any]:
     return {
         "status": "ok",
         "storage": store.mode,
+        "authEnabled": is_auth_enabled(),
         "onlineCount": broker.online_count,
-        "version": "4.0",
+        "version": "4.1",
     }
 
 
-@app.get("/api/bootstrap")
-def bootstrap_data() -> dict[str, Any]:
+# ==================== AUTH & USER PROFILE ====================
+
+@app.get("/api/me")
+def get_me(user: AuthUser = Depends(get_current_user)) -> dict[str, Any]:
     return {
+        **user.to_dict(),
+        "authEnabled": is_auth_enabled(),
+        "storageMode": store.mode,
+    }
+
+
+@app.put("/api/me")
+def update_me(
+    payload: dict[str, Any] = Body(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    new_name = str(payload.get("displayName") or "").strip()
+    if not new_name or len(new_name) > 60:
+        raise HTTPException(status_code=400, detail="昵称长度需在 1-60 字之间")
+    store.update_user_display_name(user.uid, new_name)
+    return {
+        **user.to_dict(),
+        "displayName": new_name,
+    }
+
+
+# ==================== BOOTSTRAP & SSE ====================
+
+@app.get("/api/bootstrap")
+def bootstrap_data(user: AuthUser = Depends(require_member)) -> dict[str, Any]:
+    store.init_and_seed()
+    cfg = store.get_config()
+    if user.role == "admin":
+        safe_cfg = {
+            **cfg,
+            "ingestToken": store.get_ingest_token(),
+        }
+        intel = store.list_intel()
+        anchors = store.list_anchors()
+    else:
+        safe_cfg = {
+            "hasApiKey": cfg.get("hasApiKey", False),
+            "storageMode": cfg.get("storageMode", store.mode),
+        }
+        intel = []
+        anchors = []
+
+    return {
+        "me": user.to_dict(),
         "posts": store.list_posts(),
-        "intel": store.list_intel(),
+        "intel": intel,
         "virals": store.list_virals(),
         "scripts": store.list_scripts(),
         "sopModules": store.list_sop(),
-        "anchors": store.list_anchors(),
+        "anchors": anchors,
         "products": SEED_PRODUCTS,
-        "config": store.get_config(),
+        "config": safe_cfg,
         "onlineCount": broker.online_count,
     }
 
 
 @app.get("/api/events")
-async def sse_events(request: Request) -> StreamingResponse:
+async def sse_events(
+    request: Request,
+    _user: AuthUser = Depends(require_member),
+) -> StreamingResponse:
     queue = broker.subscribe()
 
     async def event_stream():
@@ -129,10 +252,57 @@ async def sse_events(request: Request) -> StreamingResponse:
     )
 
 
+# ==================== ADMIN: ALLOWED AGENTS & INGEST TOKEN ====================
+
+@app.get("/api/admin/agents")
+def list_agents(_admin: AuthUser = Depends(require_admin)) -> dict[str, Any]:
+    return {
+        "agents": store.list_allowed_agents(),
+    }
+
+
+@app.post("/api/admin/agents")
+def add_or_update_agent(
+    payload: dict[str, Any] = Body(...),
+    admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    email = str(payload.get("email") or "").strip().lower()
+    if not email or "@" not in email or "." not in email.split("@")[-1]:
+        raise HTTPException(status_code=400, detail="请输入有效的代理 Google 邮箱")
+    display_name = str(payload.get("displayName") or "").strip()
+    note = str(payload.get("note") or "").strip()
+    saved = store.upsert_allowed_agent(
+        email=email,
+        display_name=display_name,
+        note=note,
+        added_by_uid=admin.uid,
+    )
+    return saved
+
+
+@app.delete("/api/admin/agents/{email:path}")
+def remove_agent(
+    email: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    ok = store.delete_allowed_agent(email)
+    if not ok:
+        raise HTTPException(status_code=404, detail="该代理邮箱不在白名单中")
+    return {"deleted": True, "email": email.strip().lower()}
+
+
+@app.post("/api/admin/ingest-token/rotate")
+def rotate_ingest_token(_admin: AuthUser = Depends(require_admin)) -> dict[str, str]:
+    return {"ingestToken": store.rotate_ingest_token()}
+
+
 # ==================== POSTS (XHS & XIANYU) ====================
 
 @app.get("/api/posts")
-def list_posts(platform: str | None = None) -> list[dict[str, Any]]:
+def list_posts(
+    platform: str | None = None,
+    _user: AuthUser = Depends(require_member),
+) -> list[dict[str, Any]]:
     items = store.list_posts()
     if platform:
         items = [p for p in items if p.get("platform") == platform]
@@ -140,7 +310,29 @@ def list_posts(platform: str | None = None) -> list[dict[str, Any]]:
 
 
 @app.post("/api/posts")
-async def create_or_save_post(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def create_or_save_post(
+    payload: dict[str, Any] = Body(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    if user.role != "admin":
+        # Agents can only update metrics on posts they have already claimed
+        post_id = str(payload.get("id") or "").strip()
+        if not post_id:
+            raise HTTPException(status_code=403, detail="仅主理人可新建帖子")
+        existing = store.get_post(post_id)
+        if not existing:
+            raise HTTPException(status_code=404, detail="帖子不存在")
+        is_claimer = (
+            (existing.get("claimedByUid") and existing.get("claimedByUid") == user.uid)
+            or (not existing.get("claimedByUid") and existing.get("claimedBy") == user.display_name)
+        )
+        if not is_claimer:
+            raise HTTPException(status_code=403, detail="代理仅可为自己已认领的帖子填报复盘数据")
+        updated_payload = {**existing, "metrics": payload.get("metrics") or {}}
+        saved = store.upsert_post(updated_payload)
+        await broker.broadcast("posts", "upsert", saved["id"])
+        return saved
+
     if not payload.get("title") or not payload.get("body"):
         raise HTTPException(status_code=400, detail="title 与 body 不能为空")
     saved = store.upsert_post(payload)
@@ -149,15 +341,20 @@ async def create_or_save_post(payload: dict[str, Any] = Body(...)) -> dict[str, 
 
 
 @app.put("/api/posts/{post_id}")
-async def update_post(post_id: str, payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def update_post(
+    post_id: str,
+    payload: dict[str, Any] = Body(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
     payload["id"] = post_id
-    saved = store.upsert_post(payload)
-    await broker.broadcast("posts", "upsert", post_id)
-    return saved
+    return await create_or_save_post(payload, user=user)
 
 
 @app.delete("/api/posts/{post_id}")
-async def delete_post(post_id: str) -> dict[str, Any]:
+async def delete_post(
+    post_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     ok = store.delete_post(post_id)
     if not ok:
         raise HTTPException(status_code=404, detail="帖子不存在或已被删除")
@@ -166,11 +363,16 @@ async def delete_post(post_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/posts/{post_id}/claim")
-async def claim_post(post_id: str, payload: dict[str, Any] = Body(...)) -> JSONResponse:
-    agent_name = str(payload.get("agentName") or "").strip()
+async def claim_post(
+    post_id: str,
+    payload: dict[str, Any] = Body(default={}),
+    user: AuthUser = Depends(require_member),
+) -> JSONResponse:
+    requested_name = str(payload.get("agentName") or "").strip()
+    agent_name = requested_name if (user.role == "admin" and requested_name) else user.display_name
     if not agent_name:
         raise HTTPException(status_code=400, detail="请先设置当前代理昵称")
-    status, post = store.claim_post(post_id, agent_name)
+    status, post = store.claim_post(post_id, agent_name, agent_uid=user.uid)
     if status == "not_found":
         raise HTTPException(status_code=404, detail="该内容已被删除或不存在")
     if status == "conflict" and post is not None:
@@ -186,7 +388,20 @@ async def claim_post(post_id: str, payload: dict[str, Any] = Body(...)) -> JSONR
 
 
 @app.post("/api/posts/{post_id}/release")
-async def release_post(post_id: str) -> dict[str, Any]:
+async def release_post(
+    post_id: str,
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    existing = store.get_post(post_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="该内容不存在")
+    if user.role != "admin":
+        is_claimer = (
+            (existing.get("claimedByUid") and existing.get("claimedByUid") == user.uid)
+            or (not existing.get("claimedByUid") and existing.get("claimedBy") == user.display_name)
+        )
+        if not is_claimer:
+            raise HTTPException(status_code=403, detail="仅认领本人或主理人可释放该内容")
     post = store.release_post(post_id)
     if not post:
         raise HTTPException(status_code=404, detail="该内容不存在")
@@ -195,11 +410,14 @@ async def release_post(post_id: str) -> dict[str, Any]:
 
 
 @app.post("/api/posts/batch")
-async def batch_ingest_posts(payload: Any = Body(...)) -> dict[str, Any]:
+async def batch_ingest_posts(
+    payload: Any = Body(...),
+    actor: AuthUser = Depends(require_admin_or_ingest_token),
+) -> dict[str, Any]:
     """
     Standard local & automation ingestion endpoint.
     Accepts either {"posts": [...], "strictCompliance": false} or a raw JSON list [...].
-    Supports optional coverImageBase64 to automatically save cover PNG/JPG to /uploads/.
+    Supports optional coverImageBase64 to automatically persist cover PNG/JPG in the active store.
     """
     strict = False
     if isinstance(payload, list):
@@ -234,7 +452,11 @@ async def batch_ingest_posts(payload: Any = Body(...)) -> dict[str, Any]:
 
         cover_url = str(raw.get("coverImageUrl") or "").strip()
         if raw.get("coverImageBase64"):
-            cover_url = _save_base64_image(str(raw["coverImageBase64"]), prefix="batch-cover")
+            cover_url = _save_base64_image(
+                str(raw["coverImageBase64"]),
+                prefix="batch-cover",
+                uploaded_by_uid=actor.uid,
+            )
 
         platform = "xianyu" if raw.get("platform") == "xianyu" else "xhs"
         resort = str(raw.get("resort") or "Epic").strip()
@@ -258,6 +480,7 @@ async def batch_ingest_posts(payload: Any = Body(...)) -> dict[str, Any]:
             "title": title,
             "body": body,
             "claimedBy": "",
+            "claimedByUid": "",
             "claimedAt": "",
             "metrics": raw.get("metrics") or {},
         }
@@ -277,19 +500,25 @@ async def batch_ingest_posts(payload: Any = Body(...)) -> dict[str, Any]:
 # ==================== INTEL ====================
 
 @app.get("/api/intel")
-def list_intel() -> list[dict[str, Any]]:
+def list_intel(_admin: AuthUser = Depends(require_admin)) -> list[dict[str, Any]]:
     return store.list_intel()
 
 
 @app.post("/api/intel")
-async def create_intel(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def create_intel(
+    payload: dict[str, Any] = Body(...),
+    _actor: AuthUser = Depends(require_admin_or_ingest_token),
+) -> dict[str, Any]:
     saved = store.upsert_intel(payload)
     await broker.broadcast("intel", "upsert", saved["id"])
     return saved
 
 
 @app.delete("/api/intel/{intel_id}")
-async def delete_intel(intel_id: str) -> dict[str, Any]:
+async def delete_intel(
+    intel_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     ok = store.delete_intel(intel_id)
     if not ok:
         raise HTTPException(status_code=404, detail="情报记录不存在")
@@ -300,19 +529,30 @@ async def delete_intel(intel_id: str) -> dict[str, Any]:
 # ==================== VIRALS ====================
 
 @app.get("/api/virals")
-def list_virals() -> list[dict[str, Any]]:
+def list_virals(_user: AuthUser = Depends(require_member)) -> list[dict[str, Any]]:
     return store.list_virals()
 
 
 @app.post("/api/virals")
-async def create_viral(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
-    saved = store.upsert_viral(payload)
+async def create_viral(
+    payload: dict[str, Any] = Body(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    enriched = {
+        **payload,
+        "submittedByUid": user.uid,
+        "submittedByName": user.display_name,
+    }
+    saved = store.upsert_viral(enriched)
     await broker.broadcast("virals", "upsert", saved["id"])
     return saved
 
 
 @app.delete("/api/virals/{viral_id}")
-async def delete_viral(viral_id: str) -> dict[str, Any]:
+async def delete_viral(
+    viral_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     ok = store.delete_viral(viral_id)
     if not ok:
         raise HTTPException(status_code=404, detail="复盘记录不存在")
@@ -323,12 +563,15 @@ async def delete_viral(viral_id: str) -> dict[str, Any]:
 # ==================== SCRIPTS ====================
 
 @app.get("/api/scripts")
-def list_scripts() -> list[dict[str, Any]]:
+def list_scripts(_user: AuthUser = Depends(require_member)) -> list[dict[str, Any]]:
     return store.list_scripts()
 
 
 @app.post("/api/scripts")
-async def create_script(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def create_script(
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     if not payload.get("title") or not payload.get("content"):
         raise HTTPException(status_code=400, detail="title 与 content 不能为空")
     saved = store.upsert_script(payload)
@@ -337,7 +580,11 @@ async def create_script(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
 
 
 @app.put("/api/scripts/{script_id}")
-async def update_script(script_id: str, payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def update_script(
+    script_id: str,
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     payload["id"] = script_id
     saved = store.upsert_script(payload)
     await broker.broadcast("scripts", "upsert", script_id)
@@ -346,7 +593,9 @@ async def update_script(script_id: str, payload: dict[str, Any] = Body(...)) -> 
 
 @app.patch("/api/scripts/{script_id}/star")
 async def toggle_script_star(
-    script_id: str, payload: dict[str, Any] | None = Body(default=None)
+    script_id: str,
+    payload: dict[str, Any] | None = Body(default=None),
+    _admin: AuthUser = Depends(require_admin),
 ) -> dict[str, Any]:
     in_sop = payload.get("inSop") if isinstance(payload, dict) and "inSop" in payload else None
     updated = store.toggle_script_star(script_id, in_sop=in_sop)
@@ -357,7 +606,10 @@ async def toggle_script_star(
 
 
 @app.delete("/api/scripts/{script_id}")
-async def delete_script(script_id: str) -> dict[str, Any]:
+async def delete_script(
+    script_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     ok = store.delete_script(script_id)
     if not ok:
         raise HTTPException(status_code=404, detail="话术不存在")
@@ -368,12 +620,16 @@ async def delete_script(script_id: str) -> dict[str, Any]:
 # ==================== SOP ====================
 
 @app.get("/api/sop")
-def list_sop() -> list[dict[str, Any]]:
+def list_sop(_user: AuthUser = Depends(require_member)) -> list[dict[str, Any]]:
     return store.list_sop()
 
 
 @app.put("/api/sop/{sop_id}")
-async def update_sop(sop_id: str, payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def update_sop(
+    sop_id: str,
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     updated = store.update_sop(sop_id, payload.get("title"), str(payload.get("content") or ""))
     if not updated:
         raise HTTPException(status_code=404, detail="SOP 模块不存在")
@@ -382,7 +638,7 @@ async def update_sop(sop_id: str, payload: dict[str, Any] = Body(...)) -> dict[s
 
 
 @app.get("/api/sop/export")
-def export_sop_markdown() -> Response:
+def export_sop_markdown(_user: AuthUser = Depends(require_member)) -> Response:
     today = datetime.now().strftime("%Y-%m-%d")
     modules = store.list_sop()
     starred = [s for s in store.list_scripts() if s.get("inSop")]
@@ -405,19 +661,26 @@ def export_sop_markdown() -> Response:
 # ==================== ANCHORS & CONFIG ====================
 
 @app.get("/api/anchors")
-def list_anchors() -> list[dict[str, Any]]:
+def list_anchors(_admin: AuthUser = Depends(require_admin)) -> list[dict[str, Any]]:
     return store.list_anchors()
 
 
 @app.post("/api/anchors")
-async def create_anchor(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def create_anchor(
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     saved = store.upsert_anchor(payload)
     await broker.broadcast("anchors", "upsert", saved["id"])
     return saved
 
 
 @app.put("/api/anchors/{anchor_id}")
-async def update_anchor(anchor_id: str, payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def update_anchor(
+    anchor_id: str,
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     payload["id"] = anchor_id
     saved = store.upsert_anchor(payload)
     await broker.broadcast("anchors", "upsert", anchor_id)
@@ -425,7 +688,10 @@ async def update_anchor(anchor_id: str, payload: dict[str, Any] = Body(...)) -> 
 
 
 @app.delete("/api/anchors/{anchor_id}")
-async def delete_anchor(anchor_id: str) -> dict[str, Any]:
+async def delete_anchor(
+    anchor_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     ok = store.delete_anchor(anchor_id)
     if not ok:
         raise HTTPException(status_code=404, detail="范文锚点不存在")
@@ -434,45 +700,65 @@ async def delete_anchor(anchor_id: str) -> dict[str, Any]:
 
 
 @app.get("/api/config")
-def get_config() -> dict[str, Any]:
-    return store.get_config()
+def get_config(_admin: AuthUser = Depends(require_admin)) -> dict[str, Any]:
+    return {
+        **store.get_config(),
+        "ingestToken": store.get_ingest_token(),
+    }
 
 
 @app.put("/api/config")
-async def update_config(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def update_config(
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     updated = store.update_config(
         system_prompt=payload.get("systemPrompt"),
         model_chain=payload.get("modelChain"),
         gemini_api_key=payload.get("geminiApiKey"),
     )
     await broker.broadcast("config", "update", "prompt_kernel")
-    return updated
+    return {
+        **updated,
+        "ingestToken": store.get_ingest_token(),
+    }
 
 
 # ==================== UPLOADS & COMPLIANCE ====================
 
 @app.post("/api/uploads")
-async def upload_image(file: UploadFile = File(...)) -> dict[str, str]:
+async def upload_image(
+    file: UploadFile = File(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, str]:
     suffix = Path(file.filename or "upload.png").suffix.lower()
     if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
         suffix = ".png"
     content = await file.read()
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="图片大小不能超过 10MB")
-    filename = f"img-{uuid.uuid4().hex[:12]}{suffix}"
-    (UPLOAD_DIR / filename).write_bytes(content)
-    return {"url": f"/uploads/{filename}", "filename": filename}
+    try:
+        saved = store.save_upload(content, ext=suffix, prefix="img", uploaded_by_uid=user.uid)
+    except ValueError as exc:
+        raise HTTPException(status_code=413, detail=str(exc))
+    return {"url": saved["url"], "filename": saved["filename"]}
 
 
 @app.post("/api/compliance/check")
-def check_compliance(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+def check_compliance(
+    payload: dict[str, Any] = Body(...),
+    _user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
     return inspect_text(str(payload.get("text") or ""))
 
 
-# ==================== AI PROXY ENDPOINTS ====================
+# ==================== AI PROXY ENDPOINTS (ADMIN ONLY) ====================
 
 @app.post("/api/ai/direct-parse")
-async def ai_direct_parse(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def ai_direct_parse(
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     raw = str(payload.get("rawText") or "").strip()
     target = str(payload.get("target") or "auto")
     def_resort = str(payload.get("defaultResort") or "自动识别")
@@ -513,7 +799,10 @@ async def ai_direct_parse(payload: dict[str, Any] = Body(...)) -> dict[str, Any]
 
 
 @app.post("/api/ai/generate-draft")
-async def ai_generate_draft(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def ai_generate_draft(
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     raw = str(payload.get("rawText") or "").strip()
     resort = str(payload.get("resort") or "Auto")
     cat = str(payload.get("category") or "政策与票务")
@@ -573,7 +862,10 @@ async def ai_generate_draft(payload: dict[str, Any] = Body(...)) -> dict[str, An
 
 
 @app.post("/api/ai/viral-analyze")
-async def ai_viral_analyze(payload: dict[str, Any] = Body(...)) -> dict[str, Any]:
+async def ai_viral_analyze(
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
     viral_data = payload.get("viral") or {}
     images = payload.get("images") or []
     cfg = store.get_config()
@@ -609,3 +901,198 @@ async def ai_viral_analyze(payload: dict[str, Any] = Body(...)) -> dict[str, Any
         raise HTTPException(status_code=400, detail=str(exc))
     except Exception as exc:
         raise HTTPException(status_code=502, detail=f"AI 爆款拆解失败: {exc}")
+
+
+# ==================== AUTOMATED DAILY PIPELINE: INTEL -> COMPLIANT POSTS ====================
+
+@app.post("/api/ingest/auto-generate")
+async def auto_generate_daily_posts(
+    payload: dict[str, Any] = Body(default={}),
+    _actor: AuthUser = Depends(require_admin_or_ingest_token),
+) -> dict[str, Any]:
+    """
+    Generate daily Xiaohongshu + Xianyu posts directly from the latest real-time snow & policy intel,
+    enforce compliance (with 1 automatic rewrite retry if needed), and publish to the workbench.
+    """
+    store.init_and_seed()
+    intel_id = str(payload.get("intelId") or "").strip()
+    force = bool(payload.get("force", False))
+    xhs_count = max(1, min(3, int(payload.get("xhsCount", 2))))
+    xianyu_count = max(0, min(2, int(payload.get("xianyuCount", 1))))
+
+    intel_list = store.list_intel()
+    target_intel: dict[str, Any] | None = None
+    if isinstance(payload.get("intel"), dict):
+        target_intel = payload["intel"]
+    elif intel_id:
+        target_intel = next((x for x in intel_list if x.get("id") == intel_id), None)
+    elif intel_list:
+        target_intel = intel_list[0]
+
+    if not target_intel:
+        raise HTTPException(status_code=400, detail="情报池暂无可用雪场情报，请先执行一次实时抓取。")
+
+    target_date = str(target_intel.get("date") or datetime.now().strftime("%Y-%m-%d")).strip()
+    if not force:
+        existing_auto = [
+            p
+            for p in store.list_posts()
+            if p.get("date") == target_date and "每日实时雪况自动生成" in str(p.get("sourceBadge") or "")
+        ]
+        if existing_auto:
+            return {
+                "skipped": True,
+                "reason": f"{target_date} 已自动生成过 {len(existing_auto)} 篇帖子（如需重跑请传 force=true）",
+                "date": target_date,
+                "createdCount": 0,
+                "ids": [p["id"] for p in existing_auto],
+            }
+
+    cfg = store.get_config()
+    api_key = store.get_gemini_api_key()
+    if not api_key:
+        raise HTTPException(
+            status_code=400,
+            detail="尚未在工作台「⚙️ API配置」中设置 Gemini API Key，无法自动生成帖子（实时雪况情报已成功保存）。",
+        )
+
+    anchors = store.list_anchors()
+    effective_sys = build_effective_system_prompt(cfg["systemPrompt"], anchors)
+    intel_context = (
+        f"日期：{target_date}\n"
+        f"抓取时间：{target_intel.get('fetchTime', '')}\n"
+        f"政策摘要：{target_intel.get('summary', '')}\n"
+        f"各雪场实时雪况与开放状态：\n{target_intel.get('resortsText', '')}"
+    )
+
+    gen_prompt = f"""请基于以下【当日真实采集的北美雪场实时情报】，自动策划并生成今日可上架帖子：
+{intel_context}
+
+【任务要求】：
+1. 生成 {xhs_count} 篇小红书自取笔记 + {xianyu_count} 篇闲鱼商品文案（不同帖子请选择不同雪场或不同切入点，避免同质化）：
+   - 第 1 篇小红书：优先挑选上方情报中「真实抓到新雪量/开放率/雪底亮眼」的核心雪场作为切入点，写「每日雪况 / 政策与票务」痛点，自然带出官方亲友折扣票或旅行社优惠雪票（低至 5 折，具体以实时报价和房态为准）。
+   - 第 2 篇小红书（如需要）：结合当前旺季（圣诞/元旦/寒假）窗口价或住宿痛点，选另一个热门雪场（如 Vail / Whistler / Park City / Heavenly / Breckenridge），写「酒店与套餐」或「攻略种草」，自然带出雪场酒店或酒店+雪票打包（总价低至 5 折，最晚入住前 7 天预订，具体以实时报价和房态为准）。
+   - 闲鱼文案（如需要）：高效交易向结构化文案，清晰写明雪场中英文名、低至 5 折、具体以实时报价和房态为准、实名出票发本人邮箱带 Barcode、拍前核价。
+2. 【数据真实性铁律】：严禁编造任何未获取的雪况数字或官网票价！如果某雪场字段标注为「未获取」，绝对不要在文中编造该雪场的降雪量或开放率，改以真实抓到的其他字段或真实旺季痛点切入。
+3. 【绝对合规红线】：
+   - 标题与正文中严禁出现任何内部编号（严禁出现 产品A/B/C/D、A+D、B+C、内部渠道、A渠道 等字样），一律用客户听得懂的大白话！
+   - 严禁出现违禁词：保证有房、官方授权、官方合作、最低价、全网第一、私我、私信我、加V、微信、VX、卖票、转账、代购、老铁们、老炮儿、Logo。
+   - 每篇正文都必须包含完整免责声明：「具体以实时报价和房态为准」。
+   - 小红书文末引导评论区留下【雪场 + 日期 + 天数/人数】，封面建议采用原生官网价格截图红框标注风（严禁出现 Vail/Epic 官方 Logo）。
+
+请严格返回 JSON 对象：
+{{
+  "posts": [
+    {{
+      "platform": "xhs" 或 "xianyu",
+      "tier": "P1" 或 "P2",
+      "resort": "雪场英文名（如 Vail / Whistler Blackcomb / Heavenly）",
+      "category": "每日雪况" | "政策与票务" | "酒店与套餐" | "攻略种草",
+      "product": "仅用于工作台内部筛选标签：C / B+C / A+D / A（绝不能出现在title或body中）",
+      "coverSuggestion": "原生红框封面建议（无官方Logo）",
+      "title": "吸引点击且合规的标题",
+      "body": "完整正文与标签"
+    }}
+  ]
+}}"""
+
+    try:
+        res = await call_gemini_with_fallback(
+            parts=[{"text": gen_prompt}],
+            system_instruction=effective_sys,
+            model_chain=cfg["modelChain"],
+            api_key=api_key,
+            json_mode=True,
+        )
+        parsed = json.loads(res["text"])
+        raw_posts = parsed.get("posts") if isinstance(parsed, dict) else parsed
+        if not isinstance(raw_posts, list) or not raw_posts:
+            raise ValueError("AI 未返回有效的 posts 列表")
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"AI 自动生成失败: {exc}")
+
+    created: list[dict[str, Any]] = []
+    skipped_noncompliant: list[dict[str, Any]] = []
+    compliance_reports: list[dict[str, Any]] = []
+
+    for idx, raw in enumerate(raw_posts):
+        if not isinstance(raw, dict):
+            continue
+        title = str(raw.get("title") or "").strip()
+        body = str(raw.get("body") or "").strip()
+        if not title or not body:
+            continue
+
+        chk = inspect_text(f"{title}\n{body}")
+        if not chk["ok"]:
+            # Attempt 1 automatic compliance rewrite via Gemini
+            fix_prompt = (
+                "以下文案未通过合规质检，请在不改变原意和真实数据的前提下修复全部违规项，返回严格 JSON {\"title\": \"...\", \"body\": \"...\"}：\n"
+                f"违规详情：{json.dumps(chk, ensure_ascii=False)}\n"
+                "必须清除全部内部代号（A/B/C/D、A+D、B+C、内部渠道）和全部违禁词，并确保正文包含「具体以实时报价和房态为准」。\n"
+                f"原标题：{title}\n原正文：\n{body}"
+            )
+            try:
+                fix_res = await call_gemini_with_fallback(
+                    parts=[{"text": fix_prompt}],
+                    system_instruction="你是严格的内容合规修复助手，仅输出合法 JSON。",
+                    model_chain=cfg["modelChain"],
+                    api_key=api_key,
+                    json_mode=True,
+                    temperature=0.2,
+                )
+                fixed = json.loads(fix_res["text"])
+                title = str(fixed.get("title") or title).strip()
+                body = str(fixed.get("body") or body).strip()
+                chk = inspect_text(f"{title}\n{body}")
+            except Exception:
+                pass
+
+        if not chk["ok"]:
+            skipped_noncompliant.append({"title": title, **chk})
+            continue
+
+        platform = "xianyu" if raw.get("platform") == "xianyu" else "xhs"
+        resort = str(raw.get("resort") or "Epic").strip()
+        category = str(raw.get("category") or "每日雪况").strip()
+        post_obj = {
+            "id": f"{platform}-daily-{target_date}-{idx + 1}-{uuid.uuid4().hex[:6]}",
+            "platform": platform,
+            "date": target_date,
+            "pass": "Epic Pass",
+            "tier": str(raw.get("tier") or "P1").strip(),
+            "resort": resort,
+            "category": category,
+            "product": str(raw.get("product") or "C").strip(),
+            "sourceBadge": f"🤖 每日实时雪况自动生成 ({res['modelUsed']})",
+            "filename": f"{target_date}_{resort}_{category}_{title[:12]}",
+            "fetchTime": str(target_intel.get("fetchTime") or datetime.now().strftime("%Y-%m-%d %H:%M")),
+            "validity": "7天" if platform == "xianyu" else "48小时",
+            "coverSuggestion": str(raw.get("coverSuggestion") or "").strip(),
+            "coverImageUrl": "",
+            "title": title,
+            "body": body,
+            "claimedBy": "",
+            "claimedByUid": "",
+            "claimedAt": "",
+            "metrics": {},
+        }
+        saved = store.upsert_post(post_obj)
+        created.append(saved)
+        compliance_reports.append({"id": saved["id"], "title": title, **chk})
+
+    if created:
+        await broker.broadcast("posts", "batch_upsert", ",".join(x["id"] for x in created))
+
+    return {
+        "skipped": False,
+        "date": target_date,
+        "intelId": target_intel.get("id", ""),
+        "modelUsed": res["modelUsed"],
+        "createdCount": len(created),
+        "ids": [x["id"] for x in created],
+        "complianceSummary": compliance_reports,
+        "skippedNonCompliant": skipped_noncompliant,
+    }

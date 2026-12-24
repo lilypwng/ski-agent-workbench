@@ -1,16 +1,28 @@
 from __future__ import annotations
 
 import json
-import sqlite3
 import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Protocol
 
+try:
+    import sqlite3
+except ImportError:
+    sqlite3 = None  # type: ignore[assignment]
+
 import httpx
 
-from .config import DB_PATH, SUPABASE_SERVICE_KEY, SUPABASE_URL
+from .config import (
+    DB_PATH,
+    FIREBASE_PROJECT_ID,
+    FIRESTORE_DATABASE_ID,
+    SUPABASE_SERVICE_KEY,
+    SUPABASE_URL,
+    UPLOAD_DIR,
+    USE_LOCAL_SQLITE,
+)
 from .seed_data import (
     DEFAULT_MODEL_CHAIN,
     DEFAULT_SYSTEM_PROMPT,
@@ -40,7 +52,9 @@ class BaseStore(Protocol):
     def get_post(self, post_id: str) -> dict[str, Any] | None: ...
     def upsert_post(self, item: dict[str, Any]) -> dict[str, Any]: ...
     def delete_post(self, post_id: str) -> bool: ...
-    def claim_post(self, post_id: str, agent_name: str) -> tuple[str, dict[str, Any] | None]: ...
+    def claim_post(
+        self, post_id: str, agent_name: str, agent_uid: str = ""
+    ) -> tuple[str, dict[str, Any] | None]: ...
     def release_post(self, post_id: str) -> dict[str, Any] | None: ...
     def list_intel(self) -> list[dict[str, Any]]: ...
     def upsert_intel(self, item: dict[str, Any]) -> dict[str, Any]: ...
@@ -65,6 +79,22 @@ class BaseStore(Protocol):
         gemini_api_key: str | None = None,
     ) -> dict[str, Any]: ...
     def get_gemini_api_key(self) -> str: ...
+    def get_ingest_token(self) -> str: ...
+    def rotate_ingest_token(self) -> str: ...
+    def save_upload(
+        self, binary: bytes, ext: str = ".png", prefix: str = "img", uploaded_by_uid: str = ""
+    ) -> dict[str, str]: ...
+    def get_upload(self, filename: str) -> tuple[bytes, str] | None: ...
+    def get_allowed_agent(self, email: str) -> dict[str, Any] | None: ...
+    def list_allowed_agents(self) -> list[dict[str, Any]]: ...
+    def upsert_allowed_agent(
+        self, email: str, display_name: str = "", note: str = "", added_by_uid: str = ""
+    ) -> dict[str, Any]: ...
+    def delete_allowed_agent(self, email: str) -> bool: ...
+    def sync_user_profile(
+        self, uid: str, email: str, display_name: str, photo_url: str, role: str
+    ) -> dict[str, Any]: ...
+    def update_user_display_name(self, uid: str, display_name: str) -> dict[str, Any] | None: ...
 
 
 class SQLiteStore:
@@ -332,7 +362,9 @@ class SQLiteStore:
             conn.commit()
             return cur.rowcount > 0
 
-    def claim_post(self, post_id: str, agent_name: str) -> tuple[str, dict[str, Any] | None]:
+    def claim_post(
+        self, post_id: str, agent_name: str, agent_uid: str = ""
+    ) -> tuple[str, dict[str, Any] | None]:
         """Atomically claim an unclaimed post. Returns ('ok'|'conflict'|'not_found', post)."""
         now_iso = _utc_now()
         stamp = _local_claim_stamp()
@@ -668,6 +700,72 @@ class SQLiteStore:
             conn.commit()
         return self.get_config()
 
+    def get_ingest_token(self) -> str:
+        with self._lock, self._connect() as conn:
+            row = conn.execute(
+                "SELECT value_json FROM app_config WHERE key='ingest_token'"
+            ).fetchone()
+            if row:
+                try:
+                    tok = str(json.loads(row["value_json"]) or "").strip()
+                    if tok:
+                        return tok
+                except Exception:
+                    pass
+            tok = f"ski_{uuid.uuid4().hex}"
+            conn.execute(
+                "INSERT OR REPLACE INTO app_config (key, value_json, updated_at) VALUES ('ingest_token', ?, ?)",
+                (json.dumps(tok), _utc_now()),
+            )
+            conn.commit()
+            return tok
+
+    def rotate_ingest_token(self) -> str:
+        tok = f"ski_{uuid.uuid4().hex}"
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                "INSERT OR REPLACE INTO app_config (key, value_json, updated_at) VALUES ('ingest_token', ?, ?)",
+                (json.dumps(tok), _utc_now()),
+            )
+            conn.commit()
+        return tok
+
+    def save_upload(
+        self, binary: bytes, ext: str = ".png", prefix: str = "img", uploaded_by_uid: str = ""
+    ) -> dict[str, str]:
+        filename = f"{prefix}-{uuid.uuid4().hex[:12]}{ext}"
+        UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+        (UPLOAD_DIR / filename).write_bytes(binary)
+        return {"url": f"/uploads/{filename}", "filename": filename, "mimeType": "image/png"}
+
+    def get_upload(self, filename: str) -> tuple[bytes, str] | None:
+        path = UPLOAD_DIR / filename
+        if not path.exists() or not path.is_file():
+            return None
+        return path.read_bytes(), "image/png"
+
+    def get_allowed_agent(self, email: str) -> dict[str, Any] | None:
+        return None
+
+    def list_allowed_agents(self) -> list[dict[str, Any]]:
+        return []
+
+    def upsert_allowed_agent(
+        self, email: str, display_name: str = "", note: str = "", added_by_uid: str = ""
+    ) -> dict[str, Any]:
+        return {"email": email.strip().lower(), "displayName": display_name, "note": note}
+
+    def delete_allowed_agent(self, email: str) -> bool:
+        return False
+
+    def sync_user_profile(
+        self, uid: str, email: str, display_name: str, photo_url: str, role: str
+    ) -> dict[str, Any]:
+        return {"uid": uid, "email": email, "displayName": display_name, "photoURL": photo_url, "role": role}
+
+    def update_user_display_name(self, uid: str, display_name: str) -> dict[str, Any] | None:
+        return {"uid": uid, "displayName": display_name}
+
 
 class SupabaseStore:
     """Supabase PostgREST adapter for one-click cloud deployment (same interface as SQLiteStore)."""
@@ -962,6 +1060,10 @@ class SupabaseStore:
 
 
 def create_store() -> BaseStore:
+    if FIREBASE_PROJECT_ID and FIRESTORE_DATABASE_ID and not USE_LOCAL_SQLITE:
+        from .firestore_store import FirestoreStore
+
+        return FirestoreStore(FIREBASE_PROJECT_ID, FIRESTORE_DATABASE_ID)
     if SUPABASE_URL and SUPABASE_SERVICE_KEY:
         return SupabaseStore(SUPABASE_URL, SUPABASE_SERVICE_KEY)
     return SQLiteStore(DB_PATH)

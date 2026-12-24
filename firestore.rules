@@ -1,0 +1,360 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - users/{userId}: uid (string, immutable, <=128), displayName (string, <=100), photoURL (string, optional, <=1024), role (string: 'admin'|'agent'|'pending', immutable by non-admin), createdAt (string, immutable, <=64), updatedAt (string, <=64)
+// - users_private/{userId}: uid (string, immutable, <=128), email (string email, <=320), updatedAt (string, <=64)
+// - allowed_agents/{email}: email (string email, <=320), displayName (string, <=100), note (string, optional, <=300), addedByUid (string, optional, <=128), createdAt (string, immutable, <=64), updatedAt (string, <=64)
+// - posts/{postId}: id (string, immutable, <=128), platform ('xhs'|'xianyu'), date (string, <=32), pass (string, <=64), tier (string, <=16), resort (string, <=120), category (string, <=64), product (string, <=64), sourceBadge (string, <=120), filename (string, <=240), fetchTime (string, <=80), validity (string, <=64), coverSuggestion (string, <=1000), coverImageUrl (string, <=2048), title (string, <=300), body (string, <=12000), claimedBy (string, <=100), claimedByUid (string, <=128), claimedAt (string, <=64), metrics (map, <=12 keys), createdAt (string, immutable, <=64), updatedAt (string, <=64)
+// - intel/{intelId}: id (string, immutable, <=128), date (string, <=32), fetchTime (string, <=80), summary (string, <=2000), resortsText (string, <=20000), createdAt (string, immutable, <=64)
+// - virals/{viralId}: id (string, immutable, <=128), date (string, <=32), resort (string, <=120), product (string, <=64), title (string, <=300), metrics (map, <=12 keys), notes (string, <=8000), images (list, <=6 items), submittedByUid (string, immutable, <=128), submittedByName (string, <=100), createdAt (string, immutable, <=64)
+// - scripts/{scriptId}: id (string, immutable, <=128), category (string, <=80), title (string, <=200), content (string, <=8000), inSop (bool), sortOrder (number), createdAt (string, immutable, <=64)
+// - sop_modules/{sopId}: id (string, immutable, <=128), order (number), title (string, <=200), content (string, <=20000), updatedAt (string, <=64)
+// - anchors/{anchorId}: id (string, immutable, <=128), enabled (bool), title (string, <=300), content (string, <=12000), createdAt (string, immutable, <=64)
+// - app_config/{configKey}: key (string, immutable, <=64), text (string, optional, <=30000), modelChain (list, optional, <=10), value (string, optional, <=1024), token (string, optional, <=256), updatedAt (string, <=64)
+// - uploads/{fileId}: id (string, immutable, <=128), mimeType (string, <=64), dataBase64 (string, <=950000), sizeBytes (number, <=700000), uploadedByUid (string, immutable, <=128), createdAt (string, immutable, <=64)
+//
+// Access Matrix:
+// - users/{userId}: get/list -> owner or team member (admin/approved agent, PII-free); create -> owner (role=='pending') or admin; update -> owner (displayName/photoURL/updatedAt only) or admin; delete -> admin
+// - users_private/{userId}: get/create/update -> owner or admin; list/delete -> admin
+// - allowed_agents/{email}: get/list/create/update/delete -> admin only
+// - posts/{postId}: get/list -> team member; create/delete -> admin; update -> admin (any field) OR approved agent (unclaimed self-claim, own claim self-release, or metrics on own claimed post)
+// - virals/{viralId}: get/list -> team member; create -> team member (submittedByUid == request.auth.uid); update -> admin or submitter; delete -> admin
+// - scripts/{scriptId}, sop_modules/{sopId}: get/list -> team member; create/update/delete -> admin
+// - intel/{intelId}, anchors/{anchorId}, app_config/{configKey}: get/list/create/update/delete -> admin only
+// - uploads/{fileId}: get -> team member; create -> team member (uploadedByUid == request.auth.uid); list/delete -> admin; update -> denied
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email == 'lily666peng@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+
+    function isApprovedAgent() {
+      return isAuthenticated()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string
+        && exists(/databases/$(database)/documents/allowed_agents/$(request.auth.token.email.lower()));
+    }
+
+    function isTeamMember() {
+      return isAdmin() || isApprovedAgent();
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() >= 5
+        && email.size() <= 320
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidShortStr(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || isValidShortStr(data.photoURL, 1024))
+        && data.role in ['admin', 'agent', 'pending']
+        && isValidShortStr(data.createdAt, 64)
+        && isValidShortStr(data.updatedAt, 64);
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && isValidEmail(data.email)
+        && isValidShortStr(data.updatedAt, 64);
+    }
+
+    function isValidAllowedAgent(data) {
+      return data.keys().hasAll(['email', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'note', 'addedByUid', 'createdAt', 'updatedAt'])
+        && isValidEmail(data.email)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('note' in data) || isValidShortStr(data.note, 300))
+        && (!('addedByUid' in data) || isValidShortStr(data.addedByUid, 128))
+        && isValidShortStr(data.createdAt, 64)
+        && isValidShortStr(data.updatedAt, 64);
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['id', 'platform', 'date', 'title', 'body', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'platform', 'date', 'pass', 'tier', 'resort', 'category', 'product',
+          'sourceBadge', 'filename', 'fetchTime', 'validity', 'coverSuggestion',
+          'coverImageUrl', 'title', 'body', 'claimedBy', 'claimedByUid', 'claimedAt',
+          'metrics', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.platform in ['xhs', 'xianyu']
+        && isValidShortStr(data.date, 32)
+        && (!('pass' in data) || isValidShortStr(data.pass, 64))
+        && (!('tier' in data) || isValidShortStr(data.tier, 16))
+        && (!('resort' in data) || isValidShortStr(data.resort, 120))
+        && (!('category' in data) || isValidShortStr(data.category, 64))
+        && (!('product' in data) || isValidShortStr(data.product, 64))
+        && (!('sourceBadge' in data) || isValidShortStr(data.sourceBadge, 120))
+        && (!('filename' in data) || isValidShortStr(data.filename, 240))
+        && (!('fetchTime' in data) || isValidShortStr(data.fetchTime, 80))
+        && (!('validity' in data) || isValidShortStr(data.validity, 64))
+        && (!('coverSuggestion' in data) || isValidShortStr(data.coverSuggestion, 1000))
+        && (!('coverImageUrl' in data) || isValidShortStr(data.coverImageUrl, 2048))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 12000
+        && (!('claimedBy' in data) || isValidShortStr(data.claimedBy, 100))
+        && (!('claimedByUid' in data) || isValidShortStr(data.claimedByUid, 128))
+        && (!('claimedAt' in data) || isValidShortStr(data.claimedAt, 64))
+        && (!('metrics' in data) || (data.metrics is map && data.metrics.keys().size() <= 12))
+        && isValidShortStr(data.createdAt, 64)
+        && isValidShortStr(data.updatedAt, 64);
+    }
+
+    function isValidIntel(data) {
+      return data.keys().hasAll(['id', 'date', 'resortsText', 'createdAt'])
+        && data.keys().hasOnly(['id', 'date', 'fetchTime', 'summary', 'resortsText', 'createdAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && isValidShortStr(data.date, 32)
+        && (!('fetchTime' in data) || isValidShortStr(data.fetchTime, 80))
+        && (!('summary' in data) || isValidShortStr(data.summary, 2000))
+        && data.resortsText is string && data.resortsText.size() <= 20000
+        && isValidShortStr(data.createdAt, 64);
+    }
+
+    function isValidViral(data) {
+      return data.keys().hasAll(['id', 'date', 'title', 'submittedByUid', 'createdAt'])
+        && data.keys().hasOnly([
+          'id', 'date', 'resort', 'product', 'title', 'metrics', 'notes',
+          'images', 'submittedByUid', 'submittedByName', 'createdAt'
+        ])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && isValidShortStr(data.date, 32)
+        && (!('resort' in data) || isValidShortStr(data.resort, 120))
+        && (!('product' in data) || isValidShortStr(data.product, 64))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && (!('metrics' in data) || (data.metrics is map && data.metrics.keys().size() <= 12))
+        && (!('notes' in data) || isValidShortStr(data.notes, 8000))
+        && (!('images' in data) || (data.images is list && data.images.size() <= 6))
+        && isValidShortStr(data.submittedByUid, 128)
+        && (!('submittedByName' in data) || isValidShortStr(data.submittedByName, 100))
+        && isValidShortStr(data.createdAt, 64);
+    }
+
+    function isValidScript(data) {
+      return data.keys().hasAll(['id', 'category', 'title', 'content', 'inSop', 'createdAt'])
+        && data.keys().hasOnly(['id', 'category', 'title', 'content', 'inSop', 'sortOrder', 'createdAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && isValidShortStr(data.category, 80)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 8000
+        && data.inSop is bool
+        && (!('sortOrder' in data) || data.sortOrder is number)
+        && isValidShortStr(data.createdAt, 64);
+    }
+
+    function isValidSopModule(data) {
+      return data.keys().hasAll(['id', 'order', 'title', 'content', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'order', 'title', 'content', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.order is number
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.content is string && data.content.size() <= 20000
+        && isValidShortStr(data.updatedAt, 64);
+    }
+
+    function isValidAnchor(data) {
+      return data.keys().hasAll(['id', 'enabled', 'title', 'content', 'createdAt'])
+        && data.keys().hasOnly(['id', 'enabled', 'title', 'content', 'createdAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.enabled is bool
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 12000
+        && isValidShortStr(data.createdAt, 64);
+    }
+
+    function isValidAppConfig(data) {
+      return data.keys().hasAll(['key', 'updatedAt'])
+        && data.keys().hasOnly(['key', 'text', 'modelChain', 'value', 'token', 'updatedAt'])
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 64
+        && (!('text' in data) || isValidShortStr(data.text, 30000))
+        && (!('modelChain' in data) || (data.modelChain is list && data.modelChain.size() <= 10))
+        && (!('value' in data) || isValidShortStr(data.value, 1024))
+        && (!('token' in data) || isValidShortStr(data.token, 256))
+        && isValidShortStr(data.updatedAt, 64);
+    }
+
+    function isValidUpload(data) {
+      return data.keys().hasAll(['id', 'mimeType', 'dataBase64', 'sizeBytes', 'uploadedByUid', 'createdAt'])
+        && data.keys().hasOnly(['id', 'mimeType', 'dataBase64', 'sizeBytes', 'uploadedByUid', 'createdAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && data.mimeType in ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
+        && data.dataBase64 is string && data.dataBase64.size() >= 1 && data.dataBase64.size() <= 950000
+        && data.sizeBytes is number && data.sizeBytes > 0 && data.sizeBytes <= 700000
+        && data.uploadedByUid is string && data.uploadedByUid.size() >= 1 && data.uploadedByUid.size() <= 128
+        && isValidShortStr(data.createdAt, 64);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isTeamMember();
+      allow list: if isTeamMember();
+      allow create: if isValidUser(request.resource.data)
+        && request.resource.data.uid == userId
+        && (isAdmin() || (isOwner(userId) && request.resource.data.role == 'pending'));
+      allow update: if isValidUser(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+        && (isAdmin() || (isOwner(userId) && areImmutableFieldsUnchanged(['role'])));
+      allow delete: if isAdmin();
+    }
+
+    match /users_private/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidUserPrivate(request.resource.data)
+        && request.resource.data.uid == userId
+        && (isAdmin() || (isOwner(userId) && request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email.lower()));
+      allow update: if isValidUserPrivate(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid'])
+        && (isAdmin() || (isOwner(userId) && request.auth.token.email_verified == true && request.resource.data.email == request.auth.token.email.lower()));
+      allow delete: if isAdmin();
+    }
+
+    match /allowed_agents/{email} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isAdmin()
+        && isValidAllowedAgent(request.resource.data)
+        && request.resource.data.email == email;
+      allow update: if isAdmin()
+        && isValidAllowedAgent(request.resource.data)
+        && areImmutableFieldsUnchanged(['email', 'createdAt']);
+    }
+
+    match /posts/{postId} {
+      allow get, list: if isTeamMember();
+      allow create: if isAdmin()
+        && isValidPost(request.resource.data)
+        && request.resource.data.id == postId;
+      allow update: if isValidPost(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'createdAt'])
+        && (
+          isAdmin()
+          || (
+            isApprovedAgent()
+            && resource.data.get('claimedBy', '') == ''
+            && request.resource.data.get('claimedBy', '') != ''
+            && request.resource.data.get('claimedByUid', '') == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedByUid', 'claimedAt', 'updatedAt'])
+          )
+          || (
+            isApprovedAgent()
+            && resource.data.get('claimedByUid', '') == request.auth.uid
+            && request.resource.data.get('claimedBy', '') == ''
+            && request.resource.data.get('claimedByUid', '') == ''
+            && request.resource.data.get('claimedAt', '') == ''
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['claimedBy', 'claimedByUid', 'claimedAt', 'updatedAt'])
+          )
+          || (
+            isApprovedAgent()
+            && resource.data.get('claimedByUid', '') == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['metrics', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /virals/{viralId} {
+      allow get, list: if isTeamMember();
+      allow create: if isTeamMember()
+        && isValidViral(request.resource.data)
+        && request.resource.data.id == viralId
+        && request.resource.data.submittedByUid == request.auth.uid;
+      allow update: if isValidViral(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'submittedByUid', 'createdAt'])
+        && (isAdmin() || (isApprovedAgent() && resource.data.get('submittedByUid', '') == request.auth.uid));
+      allow delete: if isAdmin();
+    }
+
+    match /scripts/{scriptId} {
+      allow get, list: if isTeamMember();
+      allow create: if isAdmin()
+        && isValidScript(request.resource.data)
+        && request.resource.data.id == scriptId;
+      allow update: if isAdmin()
+        && isValidScript(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    match /sop_modules/{sopId} {
+      allow get, list: if isTeamMember();
+      allow create: if isAdmin()
+        && isValidSopModule(request.resource.data)
+        && request.resource.data.id == sopId;
+      allow update: if isAdmin()
+        && isValidSopModule(request.resource.data)
+        && areImmutableFieldsUnchanged(['id']);
+      allow delete: if isAdmin();
+    }
+
+    match /intel/{intelId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isAdmin()
+        && isValidIntel(request.resource.data)
+        && request.resource.data.id == intelId;
+      allow update: if isAdmin()
+        && isValidIntel(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'createdAt']);
+    }
+
+    match /anchors/{anchorId} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isAdmin()
+        && isValidAnchor(request.resource.data)
+        && request.resource.data.id == anchorId;
+      allow update: if isAdmin()
+        && isValidAnchor(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'createdAt']);
+    }
+
+    match /app_config/{configKey} {
+      allow get, list, delete: if isAdmin();
+      allow create: if isAdmin()
+        && isValidAppConfig(request.resource.data)
+        && request.resource.data.key == configKey;
+      allow update: if isAdmin()
+        && isValidAppConfig(request.resource.data)
+        && areImmutableFieldsUnchanged(['key']);
+    }
+
+    match /uploads/{fileId} {
+      allow get: if isTeamMember();
+      allow list, delete: if isAdmin();
+      allow create: if isTeamMember()
+        && isValidUpload(request.resource.data)
+        && request.resource.data.id == fileId
+        && request.resource.data.uploadedByUid == request.auth.uid;
+      allow update: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

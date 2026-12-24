@@ -52,9 +52,66 @@
       -webkit-box-orient: vertical;
       overflow: hidden;
     }
+    body.role-agent .admin-only {
+      display: none !important;
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
+
+  <!-- ==================== AUTH GATE OVERLAY (FIREBASE GOOGLE SIGN-IN) ==================== -->
+  <div id="auth-gate" class="fixed inset-0 z-[90] bg-slate-50 flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-white rounded-3xl border border-slate-200 shadow-xl p-6 sm:p-8 space-y-5 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-alpine-600 to-sky-500 text-white flex items-center justify-center shadow-md">
+        <i data-lucide="mountain-snow" class="w-7 h-7"></i>
+      </div>
+      <div class="space-y-1.5">
+        <h2 class="text-lg sm:text-xl font-bold text-slate-900">🏔️ 北美滑雪研究所｜运营工作台</h2>
+        <p class="text-xs text-slate-500">主理人 & 真人代理多人实时协作版 · Google Cloud 云端持久化</p>
+      </div>
+
+      <!-- Loading state -->
+      <div id="auth-loading" class="py-4 text-xs text-slate-500 flex items-center justify-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-alpine-500 animate-ping"></span>
+        <span>正在验证登录状态...</span>
+      </div>
+
+      <!-- Signed-out state -->
+      <div id="auth-signin-box" class="hidden space-y-3.5">
+        <p class="text-xs text-slate-600 leading-relaxed bg-slate-50 rounded-xl p-3 border border-slate-100">
+          为保护内部报价策略、话术库与防撞车锁单记录，请使用已授权的 Google 账号登录进入工作台。
+        </p>
+        <button id="btn-google-signin" onclick="triggerGoogleSignIn()" class="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition flex items-center justify-center gap-2.5">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24"><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/><path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58l3.76 2.91c2.2-2.03 3.66-5.02 3.66-8.73z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.76-2.91c-1.05.7-2.4 1.12-3.52 1.12-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/></svg>
+          <span>使用 Google 账号一键登录</span>
+        </button>
+        <p id="auth-error-msg" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-left"></p>
+        <div id="auth-open-browser-wrap" class="hidden pt-1">
+          <a id="auth-open-browser-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 w-full py-2.5 px-4 rounded-xl bg-alpine-50 hover:bg-alpine-100 text-alpine-700 border border-alpine-200 text-xs font-semibold transition">
+            <span>Open in Browser to Sign In</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Pending approval state -->
+      <div id="auth-pending-box" class="hidden space-y-3.5 text-left">
+        <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 space-y-2">
+          <div class="text-xs font-bold text-amber-800">⏳ 当前账号待主理人开通代理权限</div>
+          <p class="text-xs text-amber-700 leading-relaxed">
+            你已成功通过 Google 验证，但该邮箱尚未加入代理白名单。请把下方邮箱发送给主理人，主理人在「👥 代理管理」中录入后即可立刻进入。
+          </p>
+          <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200">
+            <span id="auth-pending-email" class="text-xs font-mono font-semibold text-slate-800 truncate"></span>
+            <button onclick="copyPendingEmail()" class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-semibold">复制邮箱</button>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="retryCheckMembership()" class="flex-1 py-2.5 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs font-semibold transition">🔄 已开通，刷新进入</button>
+          <button onclick="triggerSignOut()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">切换账号</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ==================== TOP HEADER ==================== -->
   <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-2xs">
@@ -67,7 +124,7 @@
         <div class="truncate">
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 text-sm sm:text-base truncate">🏔️ 北美滑雪研究所｜运营与代理增长工作台</h1>
-            <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">V4.0 多人实时同步版</span>
+            <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">V4.1 云端多人版</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-slate-500">
             <span class="flex items-center gap-1">
@@ -81,20 +138,29 @@
 
       <!-- Right Controls -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button onclick="openAgentModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition" title="切换当前身份/代理昵称">
-          <i data-lucide="user-check" class="w-3.5 h-3.5 text-alpine-600"></i>
+        <button onclick="openAgentModal()" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition" title="修改我的显示昵称">
+          <span id="role-badge-pill" class="px-1.5 py-0.5 text-[10px] font-bold rounded bg-alpine-100 text-alpine-800">👑 主理人</span>
           <span id="agent-name-display" class="max-w-[68px] sm:max-w-[96px] truncate">主理人</span>
         </button>
 
-        <button onclick="openSettingsModal()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition" title="API密钥与入库接口设置">
+        <button onclick="openAgentsManageModal()" class="admin-only inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-semibold transition" title="添加或移除真人代理 Google 账号权限">
+          <i data-lucide="users" class="w-3.5 h-3.5"></i>
+          <span class="hidden md:inline">代理管理</span>
+        </button>
+
+        <button onclick="openSettingsModal()" class="admin-only inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition" title="API密钥与远程入库Token设置">
           <i data-lucide="settings" class="w-3.5 h-3.5 text-slate-600"></i>
           <span class="hidden md:inline">API配置</span>
         </button>
 
         <button onclick="openCoverMaker()" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-white hover:bg-xhs-50 text-xhs-700 border border-xhs-200 text-xs font-semibold shadow-2xs transition">
           <i data-lucide="image" class="w-3.5 h-3.5"></i>
-          <span class="hidden sm:inline">🖼️ 原生红框封面工坊</span>
-          <span class="sm:hidden">封面工坊</span>
+          <span class="hidden sm:inline">🖼️ 红框封面工坊</span>
+          <span class="sm:hidden">封面</span>
+        </button>
+
+        <button id="btn-header-signout" onclick="triggerSignOut()" class="hidden inline-flex items-center gap-1 px-2 py-1.5 rounded-xl bg-slate-100 hover:bg-rose-50 hover:text-rose-600 text-slate-500 text-xs font-medium transition" title="退出当前 Google 账号">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
         </button>
       </div>
     </div>
@@ -110,7 +176,7 @@
           <span>🐟 闲鱼自取区</span>
           <span id="badge-xianyu" class="px-1.5 py-0.2 text-[10px] rounded-full bg-slate-100 text-slate-600">0</span>
         </button>
-        <button onclick="switchTab('importer')" data-tab="importer" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+        <button onclick="switchTab('importer')" data-tab="importer" class="admin-only tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
           <span>📥 定时任务与情报池</span>
         </button>
         <button onclick="switchTab('products')" data-tab="products" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
@@ -146,7 +212,7 @@
               <i data-lucide="arrow-down-wide-narrow" class="w-4 h-4"></i>
               <span id="xhs-sort-label">日期降序 (最新)</span>
             </button>
-            <button onclick="openPostModal('xhs')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-xhs-600 hover:bg-xhs-700 rounded-xl shadow-xs transition whitespace-nowrap">
+            <button onclick="openPostModal('xhs')" class="admin-only inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-xhs-600 hover:bg-xhs-700 rounded-xl shadow-xs transition whitespace-nowrap">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>手动新建小红书帖子</span>
             </button>
@@ -217,7 +283,7 @@
               <i data-lucide="arrow-down-wide-narrow" class="w-4 h-4"></i>
               <span id="xy-sort-label">日期降序 (最新)</span>
             </button>
-            <button onclick="openPostModal('xianyu')" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-xl shadow-xs transition whitespace-nowrap">
+            <button onclick="openPostModal('xianyu')" class="admin-only inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-xl shadow-xs transition whitespace-nowrap">
               <i data-lucide="plus" class="w-4 h-4"></i>
               <span>手动新建闲鱼文案</span>
             </button>
@@ -496,9 +562,12 @@
 
       <!-- Daily Intel Archive -->
       <div class="space-y-3">
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <h3 class="text-base font-bold text-slate-900">🏔️ 每日雪场情报弹药库（后台留存，不污染正文）</h3>
-          <button onclick="openIntelModal()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition">+ 手动录入情报</button>
+          <div class="flex items-center gap-2">
+            <button id="btn-auto-gen-daily" onclick="runAutoGenerateFromLatestIntel()" class="px-3 py-1.5 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs font-semibold shadow-2xs transition">🤖 用最新情报自动生成今日帖子</button>
+            <button onclick="openIntelModal()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-xs font-semibold text-slate-700 transition">+ 手动录入情报</button>
+          </div>
         </div>
         <div id="intel-container" class="space-y-3"></div>
       </div>
@@ -605,7 +674,7 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-            <button onclick="runViralAiAnalysis()" id="btn-viral-ai" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            <button onclick="runViralAiAnalysis()" id="btn-viral-ai" class="admin-only flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
               <i data-lucide="sparkles" class="w-4 h-4"></i>
               <span>✨ Gemini AI 爆款拆解 & 按当前内核生成下一篇</span>
             </button>
@@ -613,7 +682,7 @@
               <span>📋 复制完整复盘数据包</span>
             </button>
             <button onclick="saveViralRecord()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-alpine-50 hover:bg-alpine-100 text-alpine-700 border border-alpine-200 text-xs font-medium transition">
-              <span>💾 仅保存记录</span>
+              <span>💾 保存复盘记录</span>
             </button>
           </div>
 
@@ -633,9 +702,9 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h2 class="text-base sm:text-lg font-bold text-slate-900">💬 销售话术区（已完整融合 SOP 7 条 + 新产品 2 条）</h2>
-          <p class="text-xs text-slate-500">点击 ⭐「加入 SOP」实时同步到代理商培训手册，支持编辑与删除</p>
+          <p class="text-xs text-slate-500">点击 ⭐「加入 SOP」实时同步到代理商培训手册，支持一键复制</p>
         </div>
-        <button onclick="openScriptModal()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+        <button onclick="openScriptModal()" class="admin-only inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
           <i data-lucide="plus" class="w-4 h-4"></i>
           <span>+ 新增话术</span>
         </button>
@@ -698,25 +767,76 @@
 
   <!-- ==================== MODAL: API SETTINGS ==================== -->
   <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl p-5 space-y-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl p-5 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-bold text-slate-900 text-base">⚙️ 系统与 Gemini API 配置</h3>
+        <h3 class="font-bold text-slate-900 text-base">⚙️ 系统、Gemini API 与远程推送配置</h3>
         <button onclick="closeModal('settings-modal')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
       <div class="space-y-3 text-xs">
         <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
           <span class="text-slate-600">当前数据库模式</span>
-          <span id="cfg-storage-badge" class="font-mono font-bold text-emerald-700">SQLite</span>
+          <span id="cfg-storage-badge" class="font-mono font-bold text-emerald-700">Firestore</span>
         </div>
         <div>
           <label class="block text-slate-600 font-semibold mb-1">Gemini API Key（用于 AI 仿写 / 爆款拆解 / AI 零改写拆解）</label>
           <input id="cfg-api-key" type="password" placeholder="粘贴 AIza...（留空则保留当前配置）" class="w-full px-3 py-2 text-xs font-mono border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-alpine-500" />
           <p id="cfg-api-status" class="text-[11px] text-slate-400 mt-1">状态检查中...</p>
         </div>
+        <div class="p-3 rounded-xl bg-alpine-50/70 border border-alpine-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-semibold text-alpine-900">🔌 本地自动抓图脚本推送密钥（X-Ingest-Token）</span>
+            <button type="button" onclick="rotateIngestToken()" class="text-[11px] text-rose-600 hover:underline font-medium">重置密钥</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <input id="cfg-ingest-token" type="text" readonly class="flex-1 px-2.5 py-1.5 bg-white border border-alpine-200 rounded-lg font-mono text-[11px] text-slate-700" />
+            <button type="button" onclick="copyIngestToken()" class="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white text-[11px] font-semibold">复制密钥</button>
+          </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            本地跑完 Playwright 脚本后，用 <code class="bg-white px-1 py-0.5 rounded border">python scripts/push_to_workbench.py --mode posts --file batch.json --api-base <span id="cfg-origin-hint"></span> --token 密钥</code> 即可自动同步到所有代理屏幕。
+          </p>
+        </div>
       </div>
       <div class="flex justify-end gap-2">
         <button onclick="closeModal('settings-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-xl">关闭</button>
         <button onclick="saveSettingsModal()" class="px-4 py-2 text-xs font-semibold text-white bg-alpine-600 hover:bg-alpine-700 rounded-xl">保存配置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: ADMIN AGENT WHITELIST MANAGEMENT ==================== -->
+  <div id="agents-manage-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl p-5 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-slate-900 text-base">👥 真人代理账号白名单管理</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">添加代理的 Google 邮箱后，对方用 Google 登录即可进入工作台抢单自取（无法删除内容或查看 API 配置）</p>
+        </div>
+        <button onclick="closeModal('agents-manage-modal')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <form onsubmit="addAllowedAgent(event)" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5 text-xs">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">代理 Google 邮箱 *</label>
+            <input id="am-email" type="email" required placeholder="agent@gmail.com" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl" />
+          </div>
+          <div>
+            <label class="block text-slate-600 font-medium mb-1">代理昵称（认领锁单显示）</label>
+            <input id="am-name" type="text" placeholder="例如：代理小李" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl" />
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <input id="am-note" type="text" placeholder="备注（选填，如：小红书北美雪场组）" class="flex-1 px-3 py-2 bg-white border border-slate-200 rounded-xl" />
+          <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shrink-0">+ 开通代理权限</button>
+        </div>
+      </form>
+
+      <div class="overflow-y-auto space-y-2 flex-1 pr-1" id="agents-list-container">
+        <div class="text-xs text-slate-400 text-center py-6">加载代理列表中...</div>
+      </div>
+
+      <div class="flex justify-end pt-1 border-t border-slate-100">
+        <button onclick="closeModal('agents-manage-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-xl">完成</button>
       </div>
     </div>
   </div>
@@ -952,6 +1072,13 @@
     const state = {
       activeTab: 'xhs',
       agentName: localStorage.getItem('ski_agent_name') || '主理人',
+      userUid: '',
+      userEmail: '',
+      role: 'admin',
+      isAdmin: true,
+      authEnabled: false,
+      ingestToken: '',
+      allowedAgents: [],
       xhsSort: 'desc',
       xySort: 'desc',
       xhsFilters: { claim: '全部', pass: '全部', tier: '全部', category: '全部', product: '全部' },
@@ -961,7 +1088,7 @@
       importerChannel: 1,
       modelChain: ['gemini-2.5-pro', 'gemini-2.5-flash', 'gemini-3-flash-preview'],
       hasApiKey: false,
-      storageMode: 'sqlite',
+      storageMode: 'firestore',
       onlineCount: 1,
       expandedBodies: new Set(),
       expandedMetas: new Set(),
@@ -982,6 +1109,12 @@
       lastViralAiDraft: null
     };
 
+    function storageDisplayName(mode) {
+      if (mode === 'firestore') return 'Google Cloud Firestore';
+      if (mode === 'supabase') return 'Supabase 云端';
+      return 'SQLite 本地库';
+    }
+
     function setSyncUI(text, dotCls) {
       document.getElementById('sync-text').textContent = text;
       document.getElementById('sync-dot').className = `w-1.5 h-1.5 rounded-full ${dotCls}`;
@@ -989,11 +1122,16 @@
       if (pill) pill.textContent = `· ${state.onlineCount || 1} 人在线`;
     }
 
+    window.__getAuthToken = async () => '';
+
     async function api(path, options = {}) {
       const isFormData = options.body instanceof FormData;
+      const token = await window.__getAuthToken();
+      const baseHeaders = isFormData ? {} : { 'Content-Type': 'application/json' };
+      const authHeader = token ? { Authorization: `Bearer ${token}` } : {};
       const res = await fetch(path, {
-        headers: isFormData ? {} : { 'Content-Type': 'application/json', ...(options.headers || {}) },
-        ...options
+        ...options,
+        headers: { ...baseHeaders, ...authHeader, ...(options.headers || {}) }
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -1005,9 +1143,33 @@
       return data;
     }
 
+    function applyRoleUI(me) {
+      if (!me) return;
+      state.userUid = me.uid || '';
+      state.userEmail = me.email || '';
+      state.role = me.role || 'agent';
+      state.isAdmin = me.role === 'admin';
+      state.agentName = me.displayName || state.agentName;
+      document.body.classList.toggle('role-agent', !state.isAdmin);
+      const pill = document.getElementById('role-badge-pill');
+      if (pill) {
+        pill.textContent = state.isAdmin ? '👑 主理人' : '⛷️ 代理';
+        pill.className = state.isAdmin
+          ? 'px-1.5 py-0.5 text-[10px] font-bold rounded bg-alpine-100 text-alpine-800'
+          : 'px-1.5 py-0.5 text-[10px] font-bold rounded bg-emerald-100 text-emerald-800';
+      }
+      document.getElementById('agent-name-display').textContent = state.agentName;
+      const signOutBtn = document.getElementById('btn-header-signout');
+      if (signOutBtn) signOutBtn.classList.toggle('hidden', !state.authEnabled);
+      if (!state.isAdmin && state.activeTab === 'importer') {
+        switchTab('xhs');
+      }
+    }
+
     async function loadBootstrap(silent = false) {
       try {
         const data = await api('/api/bootstrap');
+        if (data.me) applyRoleUI(data.me);
         state.posts = data.posts || [];
         state.intel = data.intel || [];
         state.virals = data.virals || [];
@@ -1022,30 +1184,33 @@
         if (!state.defaultSystemPrompt) state.defaultSystemPrompt = state.systemPrompt;
         state.modelChain = cfg.modelChain || state.modelChain;
         state.hasApiKey = !!cfg.hasApiKey;
-        state.storageMode = cfg.storageMode || 'sqlite';
+        state.storageMode = cfg.storageMode || 'firestore';
+        state.ingestToken = cfg.ingestToken || '';
 
         const ta = document.getElementById('system-prompt-textarea');
         if (ta && document.activeElement !== ta) ta.value = state.systemPrompt;
 
-        setSyncUI(`多人实时同步 · ${state.storageMode === 'supabase' ? 'Supabase 云端' : 'SQLite 本地库'}`, 'bg-emerald-500');
+        setSyncUI(`多人实时同步 · ${storageDisplayName(state.storageMode)}`, 'bg-emerald-500');
         renderAll();
       } catch (err) {
         console.error('Bootstrap error:', err);
         setSyncUI('连接异常，请检查后端服务', 'bg-rose-500');
-        if (!silent) showToast('无法连接后端服务');
+        if (!silent) showToast(err.message || '无法连接后端服务');
       }
     }
 
     let evtSource = null;
-    function connectSSE() {
+    async function connectSSE() {
       if (evtSource) evtSource.close();
-      evtSource = new EventSource('/api/events');
+      const token = await window.__getAuthToken();
+      const url = token ? `/api/events?token=${encodeURIComponent(token)}` : '/api/events';
+      evtSource = new EventSource(url);
       evtSource.onmessage = async (ev) => {
         try {
           const msg = JSON.parse(ev.data);
           if (msg.onlineCount) state.onlineCount = msg.onlineCount;
           if (msg.type === 'connected') {
-            setSyncUI(`多人实时同步 · ${state.storageMode === 'supabase' ? 'Supabase 云端' : 'SQLite 本地库'}`, 'bg-emerald-500');
+            setSyncUI(`多人实时同步 · ${storageDisplayName(state.storageMode)}`, 'bg-emerald-500');
             return;
           }
           if (msg.type === 'sync') {
@@ -1063,16 +1228,17 @@
     async function syncEntity(entity) {
       try {
         if (entity === 'posts') state.posts = await api('/api/posts');
-        else if (entity === 'intel') state.intel = await api('/api/intel');
+        else if (entity === 'intel' && state.isAdmin) state.intel = await api('/api/intel');
         else if (entity === 'virals') state.virals = await api('/api/virals');
         else if (entity === 'scripts') state.scripts = await api('/api/scripts');
         else if (entity === 'sop') state.sopModules = await api('/api/sop');
-        else if (entity === 'anchors') state.anchors = await api('/api/anchors');
-        else if (entity === 'config') {
+        else if (entity === 'anchors' && state.isAdmin) state.anchors = await api('/api/anchors');
+        else if (entity === 'config' && state.isAdmin) {
           const cfg = await api('/api/config');
           state.systemPrompt = cfg.systemPrompt;
           state.modelChain = cfg.modelChain;
           state.hasApiKey = !!cfg.hasApiKey;
+          state.ingestToken = cfg.ingestToken || state.ingestToken;
         }
         renderAll();
       } catch (e) {
@@ -1194,25 +1360,114 @@
       document.getElementById('agent-name-input').value = state.agentName;
       document.getElementById('agent-modal').classList.remove('hidden');
     };
-    window.saveAgentName = () => {
+    window.saveAgentName = async () => {
       const val = document.getElementById('agent-name-input').value.trim();
       if (val) {
-        state.agentName = val;
-        localStorage.setItem('ski_agent_name', val);
-        document.getElementById('agent-name-display').textContent = val;
-        showToast(`当前身份已切换为：${val}`);
+        try {
+          const updated = await api('/api/me', { method: 'PUT', body: JSON.stringify({ displayName: val }) });
+          state.agentName = updated.displayName || val;
+        } catch {
+          state.agentName = val;
+        }
+        localStorage.setItem('ski_agent_name', state.agentName);
+        document.getElementById('agent-name-display').textContent = state.agentName;
+        showToast(`当前昵称已更新为：${state.agentName}`);
       }
       closeModal('agent-modal');
     };
 
     window.openSettingsModal = () => {
-      document.getElementById('cfg-storage-badge').textContent = state.storageMode === 'supabase' ? 'Supabase 云端数据库' : 'SQLite 本地持久化';
+      document.getElementById('cfg-storage-badge').textContent = storageDisplayName(state.storageMode);
       document.getElementById('cfg-api-key').value = '';
       document.getElementById('cfg-api-status').textContent = state.hasApiKey
         ? '✅ 已检测到有效 Gemini API Key（输入新密钥可覆盖）'
         : '⚠️ 尚未配置 Gemini API Key（AI 生成与智能拆解功能需要）';
+      const tokEl = document.getElementById('cfg-ingest-token');
+      if (tokEl) tokEl.value = state.ingestToken || '（未生成）';
+      const originEl = document.getElementById('cfg-origin-hint');
+      if (originEl) originEl.textContent = window.location.origin;
       document.getElementById('settings-modal').classList.remove('hidden');
       lucide.createIcons();
+    };
+
+    window.copyIngestToken = () => {
+      if (state.ingestToken) copyText(state.ingestToken, '远程推送密钥已复制');
+    };
+
+    window.rotateIngestToken = async () => {
+      if (!confirm('确认重置远程推送密钥？重置后本地自动化脚本需使用新密钥。')) return;
+      try {
+        const res = await api('/api/admin/ingest-token/rotate', { method: 'POST' });
+        state.ingestToken = res.ingestToken || '';
+        const tokEl = document.getElementById('cfg-ingest-token');
+        if (tokEl) tokEl.value = state.ingestToken;
+        showToast('🔑 已生成新远程推送密钥');
+      } catch (err) {
+        showToast(`重置失败：${err.message}`);
+      }
+    };
+
+    window.openAgentsManageModal = async () => {
+      document.getElementById('agents-manage-modal').classList.remove('hidden');
+      lucide.createIcons();
+      try {
+        const res = await api('/api/admin/agents');
+        state.allowedAgents = res.agents || [];
+        renderAgentsList();
+      } catch (err) {
+        document.getElementById('agents-list-container').innerHTML = `<div class="text-xs text-rose-500 text-center py-4">${esc(err.message)}</div>`;
+      }
+    };
+
+    function renderAgentsList() {
+      const box = document.getElementById('agents-list-container');
+      if (!state.allowedAgents.length) {
+        box.innerHTML = '<div class="text-xs text-slate-400 text-center py-6">暂未添加真人代理，在上方输入代理的 Google 邮箱即可一键开通。</div>';
+        return;
+      }
+      box.innerHTML = state.allowedAgents.map(a => `
+        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-white border border-slate-200 text-xs">
+          <div class="min-w-0">
+            <div class="font-semibold text-slate-900 truncate">${esc(a.displayName || a.email)}</div>
+            <div class="text-[11px] font-mono text-slate-500 truncate">${esc(a.email)}${a.note ? ' · ' + esc(a.note) : ''}</div>
+          </div>
+          <button onclick="removeAllowedAgent('${esc(a.email)}')" class="shrink-0 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 font-medium transition">移除</button>
+        </div>
+      `).join('');
+    }
+
+    window.addAllowedAgent = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('am-email').value.trim().toLowerCase();
+      const displayName = document.getElementById('am-name').value.trim();
+      const note = document.getElementById('am-note').value.trim();
+      if (!email) return;
+      try {
+        const saved = await api('/api/admin/agents', {
+          method: 'POST',
+          body: JSON.stringify({ email, displayName, note })
+        });
+        state.allowedAgents = [saved, ...state.allowedAgents.filter(x => x.email !== saved.email)];
+        document.getElementById('am-email').value = '';
+        document.getElementById('am-name').value = '';
+        document.getElementById('am-note').value = '';
+        renderAgentsList();
+        showToast(`✅ 已为 ${saved.email} 开通代理权限`);
+      } catch (err) {
+        showToast(`开通失败：${err.message}`);
+      }
+    };
+
+    window.removeAllowedAgent = async (email) => {
+      if (!confirm(`确认移除代理「${email}」的访问权限？移除后对方将立即无法进入工作台。`)) return;
+      try {
+        await api(`/api/admin/agents/${encodeURIComponent(email)}`, { method: 'DELETE' });
+        state.allowedAgents = state.allowedAgents.filter(x => x.email !== email);
+        renderAgentsList();
+        showToast(`已移除 ${email} 的权限`);
+      } catch (err) {
+        showToast(`移除失败：${err.message}`);
+      }
     };
 
     window.saveSettingsModal = async () => {
@@ -1221,6 +1476,7 @@
         const payload = key ? { geminiApiKey: key } : {};
         const cfg = await api('/api/config', { method: 'PUT', body: JSON.stringify(payload) });
         state.hasApiKey = !!cfg.hasApiKey;
+        state.ingestToken = cfg.ingestToken || state.ingestToken;
         closeModal('settings-modal');
         showToast('✅ 配置已保存');
       } catch (err) {
@@ -1418,11 +1674,11 @@
               <!-- Action Bar WITH ATOMIC CLAIM & DELETE -->
               <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100">
                 <div class="flex items-center gap-2">
-                  ${isClaimed ? `
-                    <button onclick="toggleClaim('${p.id}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-                      <span>↩️ 释放回自取池</span>
-                    </button>
-                  ` : `
+                  ${isClaimed ? (
+                    (state.isAdmin || (p.claimedByUid && p.claimedByUid === state.userUid) || (!p.claimedByUid && p.claimedBy === state.agentName))
+                      ? `<button onclick="toggleClaim('${p.id}')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition"><span>↩️ 释放回自取池</span></button>`
+                      : `<span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 text-slate-400 text-xs font-medium cursor-not-allowed">🔒 已被他人锁定</span>`
+                  ) : `
                     <button onclick="toggleClaim('${p.id}')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition">
                       <span>✅ ${platform === 'xhs' ? '确认取走发布' : '确认取走上架'}</span>
                     </button>
@@ -1430,8 +1686,10 @@
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
                   <button onclick="checkPostCompliance('${p.id}')" class="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium transition">🔍 合规自检</button>
-                  <button onclick="openPostModal('${platform}', '${p.id}')" class="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium transition">✏️ 编辑 / 填数据</button>
-                  <button onclick="requestDelete('post', '${p.id}', '${esc(p.title)}')" class="px-2.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-medium transition">🗑️ 删除</button>
+                  ${(state.isAdmin || (isClaimed && ((p.claimedByUid && p.claimedByUid === state.userUid) || (!p.claimedByUid && p.claimedBy === state.agentName)))) ? `
+                    <button onclick="openPostModal('${platform}', '${p.id}')" class="px-2.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium transition">${state.isAdmin ? '✏️ 编辑 / 填数据' : '📊 填报复盘数据'}</button>
+                  ` : ''}
+                  <button onclick="requestDelete('post', '${p.id}', '${esc(p.title)}')" class="admin-only px-2.5 py-2 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-medium transition">🗑️ 删除</button>
                 </div>
               </div>
             </div>
@@ -2339,7 +2597,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2 text-xs">
           <div class="flex items-center justify-between gap-2">
             <span class="px-2 py-0.5 rounded bg-xhs-50 text-xhs-700 font-semibold">${esc(v.resort)} · ${esc(v.date)}</span>
-            <div class="flex items-center gap-2">
+            <div class="admin-only flex items-center gap-2">
               <button onclick="promoteHistoryViralToAnchor('${v.id}')" class="text-amber-700 hover:text-amber-800 font-medium">📌 设为范文锚点</button>
               <button onclick="requestDelete('viral', '${v.id}', '${esc(v.title)}')" class="text-rose-500 hover:text-rose-700 font-medium">🗑️ 删除</button>
             </div>
@@ -2382,7 +2640,7 @@
                 <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-alpine-50 text-alpine-700">${esc(s.category)}</span>
                 <h4 class="text-sm font-bold text-slate-900 mt-1">${esc(s.title)}</h4>
               </div>
-              <div class="flex items-center gap-1 shrink-0">
+              <div class="admin-only flex items-center gap-1 shrink-0">
                 <button onclick="toggleStarScript('${s.id}')" class="px-2 py-1 rounded-lg text-[11px] font-medium border ${s.inSop ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-slate-50 text-slate-500 border-slate-200'}">
                   ${s.inSop ? '⭐ 已入 SOP' : '☆ 加入 SOP'}
                 </button>
@@ -2459,8 +2717,8 @@
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-sm sm:text-base font-bold text-slate-900">${esc(m.title)}</h3>
               ${isEd
-                ? `<div class="flex gap-1.5 shrink-0"><button onclick="cancelSopEdit()" class="px-2.5 py-1 text-xs bg-slate-100 rounded-lg">取消</button><button onclick="saveSopEdit('${m.id}')" class="px-2.5 py-1 text-xs bg-alpine-600 text-white rounded-lg">保存</button></div>`
-                : `<button onclick="startSopEdit('${m.id}')" class="shrink-0 px-2.5 py-1 text-xs text-slate-500 hover:text-alpine-700 bg-slate-50 border border-slate-200 rounded-lg">编辑</button>`
+                ? `<div class="admin-only flex gap-1.5 shrink-0"><button onclick="cancelSopEdit()" class="px-2.5 py-1 text-xs bg-slate-100 rounded-lg">取消</button><button onclick="saveSopEdit('${m.id}')" class="px-2.5 py-1 text-xs bg-alpine-600 text-white rounded-lg">保存</button></div>`
+                : `<button onclick="startSopEdit('${m.id}')" class="admin-only shrink-0 px-2.5 py-1 text-xs text-slate-500 hover:text-alpine-700 bg-slate-50 border border-slate-200 rounded-lg">编辑</button>`
               }
             </div>
             ${isEd
@@ -2730,13 +2988,206 @@
     };
 
     // =========================================================================
-    // 12. BOOTSTRAP
+    // 12. BOOTSTRAP & AUTH HELPERS
     // =========================================================================
     switchImporterChannel(1);
     setupCoverDrag();
     switchTab('xhs');
-    loadBootstrap();
-    connectSSE();
+
+    window.__startAuthorizedSession = async () => {
+      document.getElementById('auth-gate').classList.add('hidden');
+      await loadBootstrap();
+      await connectSSE();
+    };
+
+    window.copyPendingEmail = () => {
+      const email = document.getElementById('auth-pending-email')?.textContent || '';
+      if (email) copyText(email, '邮箱已复制，发给主理人即可开通');
+    };
+
+    window.runAutoGenerateFromLatestIntel = async () => {
+      const btn = document.getElementById('btn-auto-gen-daily');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '⏳ 正在基于最新情报生成合规帖子...';
+      }
+      try {
+        const res = await api('/api/ingest/auto-generate', {
+          method: 'POST',
+          body: JSON.stringify({ force: true, xhsCount: 2, xianyuCount: 1 })
+        });
+        state.posts = await api('/api/posts');
+        renderAll();
+        showToast(`✅ 已基于最新情报自动生成并上架 ${res.createdCount} 篇合规帖子（${res.modelUsed || 'Gemini'}）`);
+        if (res.createdCount > 0) switchTab('xhs');
+      } catch (err) {
+        showToast(`生成失败：${err.message}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '🤖 用最新情报自动生成今日帖子';
+        }
+      }
+    };
+  </script>
+
+  <!-- ==================== FIREBASE WEB AUTH (GOOGLE SIGN-IN) ==================== -->
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js';
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from 'https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js';
+
+    const gate = document.getElementById('auth-gate');
+    const loadingBox = document.getElementById('auth-loading');
+    const signinBox = document.getElementById('auth-signin-box');
+    const pendingBox = document.getElementById('auth-pending-box');
+    const errBox = document.getElementById('auth-error-msg');
+    const openBrowserWrap = document.getElementById('auth-open-browser-wrap');
+    const openBrowserLink = document.getElementById('auth-open-browser-link');
+
+    const standaloneUrl = new URL(window.location.href);
+    if (standaloneUrl.hostname === '127.0.0.1') {
+      standaloneUrl.hostname = 'localhost';
+      window.location.replace(standaloneUrl.toString());
+    }
+    if (openBrowserLink) {
+      openBrowserLink.href = standaloneUrl.toString();
+    }
+    if (window.self !== window.top && openBrowserWrap) {
+      openBrowserWrap.classList.remove('hidden');
+    }
+
+    function showAuthPanel(panel) {
+      gate.classList.remove('hidden');
+      loadingBox.classList.toggle('hidden', panel !== 'loading');
+      signinBox.classList.toggle('hidden', panel !== 'signin');
+      pendingBox.classList.toggle('hidden', panel !== 'pending');
+      lucide.createIcons();
+    }
+
+    let fbAuth = null;
+
+    async function verifyMembershipAndEnter(fbUser) {
+      showAuthPanel('loading');
+      try {
+        const token = await fbUser.getIdToken(true);
+        const res = await fetch('/api/me', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        const me = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(me.detail || '账号校验失败');
+        }
+        state.authEnabled = !!me.authEnabled;
+        if (me.role === 'admin' || me.role === 'agent') {
+          applyRoleUI(me);
+          await window.__startAuthorizedSession();
+        } else {
+          document.getElementById('auth-pending-email').textContent = me.email || fbUser.email || '';
+          showAuthPanel('pending');
+        }
+      } catch (err) {
+        errBox.textContent = err.message || '登录验证失败，请重试';
+        errBox.classList.remove('hidden');
+        showAuthPanel('signin');
+      }
+    }
+
+    window.triggerGoogleSignIn = async () => {
+      if (!fbAuth) return;
+      errBox.classList.add('hidden');
+      const btn = document.getElementById('btn-google-signin');
+      btn.disabled = true;
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        await signInWithPopup(fbAuth, provider);
+      } catch (err) {
+        const code = err?.code || '';
+        errBox.textContent = `登录未完成（${code || err.message}）`;
+        errBox.classList.remove('hidden');
+        if ([
+          'auth/popup-blocked',
+          'auth/popup-closed-by-user',
+          'auth/cancelled-popup-request',
+          'auth/unauthorized-domain'
+        ].includes(code) && openBrowserWrap) {
+          openBrowserWrap.classList.remove('hidden');
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.retryCheckMembership = async () => {
+      if (fbAuth && fbAuth.currentUser) {
+        await verifyMembershipAndEnter(fbAuth.currentUser);
+      } else {
+        showAuthPanel('signin');
+      }
+    };
+
+    window.triggerSignOut = async () => {
+      if (evtSource) {
+        evtSource.close();
+        evtSource = null;
+      }
+      if (fbAuth) {
+        await signOut(fbAuth);
+      }
+      showAuthPanel('signin');
+    };
+
+    async function initAuth() {
+      try {
+        const health = await fetch('/health').then(r => r.json()).catch(() => ({}));
+        if (!health.authEnabled) {
+          state.authEnabled = false;
+          state.role = 'admin';
+          state.isAdmin = true;
+          document.body.classList.remove('role-agent');
+          await window.__startAuthorizedSession();
+          return;
+        }
+
+        const cfgRes = await fetch('/firebase-applet-config.json');
+        if (!cfgRes.ok) {
+          throw new Error('缺少 Firebase 客户端配置');
+        }
+        const firebaseConfig = await cfgRes.json();
+        const app = initializeApp(firebaseConfig);
+        fbAuth = getAuth(app);
+        state.authEnabled = true;
+
+        window.__getAuthToken = async () => {
+          if (!fbAuth || !fbAuth.currentUser) return '';
+          return await fbAuth.currentUser.getIdToken();
+        };
+
+        onAuthStateChanged(fbAuth, async (user) => {
+          if (!user) {
+            if (evtSource) {
+              evtSource.close();
+              evtSource = null;
+            }
+            showAuthPanel('signin');
+            return;
+          }
+          await verifyMembershipAndEnter(user);
+        });
+      } catch (err) {
+        errBox.textContent = err.message || '初始化登录服务失败';
+        errBox.classList.remove('hidden');
+        showAuthPanel('signin');
+      }
+    }
+
+    initAuth();
   </script>
 </body>
 </html>

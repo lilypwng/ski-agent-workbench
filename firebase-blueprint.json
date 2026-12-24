@@ -1,0 +1,188 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "Public User Profile",
+      "description": "PII-free user profile for role and display nickname",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 1024 },
+        "role": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "Private User PII",
+      "description": "Owner-only and admin-only private email record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 320 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "AllowedAgent": {
+      "title": "Approved Human Agent",
+      "description": "Admin-managed allowlist of approved agent Google emails",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 320 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "note": { "type": "string", "maxLength": 300 },
+        "addedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["email", "displayName", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Workbench Post",
+      "description": "Xiaohongshu or Xianyu copywriting card with atomic claim locking",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "platform": { "type": "string", "maxLength": 20 },
+        "date": { "type": "string", "maxLength": 32 },
+        "pass": { "type": "string", "maxLength": 64 },
+        "tier": { "type": "string", "maxLength": 16 },
+        "resort": { "type": "string", "maxLength": 120 },
+        "category": { "type": "string", "maxLength": 64 },
+        "product": { "type": "string", "maxLength": 64 },
+        "sourceBadge": { "type": "string", "maxLength": 120 },
+        "filename": { "type": "string", "maxLength": 240 },
+        "fetchTime": { "type": "string", "maxLength": 80 },
+        "validity": { "type": "string", "maxLength": 64 },
+        "coverSuggestion": { "type": "string", "maxLength": 1000 },
+        "coverImageUrl": { "type": "string", "maxLength": 2048 },
+        "title": { "type": "string", "maxLength": 300 },
+        "body": { "type": "string", "maxLength": 12000 },
+        "claimedBy": { "type": "string", "maxLength": 100 },
+        "claimedByUid": { "type": "string", "maxLength": 128 },
+        "claimedAt": { "type": "string", "maxLength": 64 },
+        "metrics": { "type": "object" },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "platform", "date", "title", "body", "createdAt", "updatedAt"]
+    },
+    "Intel": {
+      "title": "Ski Resort Intel",
+      "description": "Admin-managed daily resort snow and policy intel",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 32 },
+        "fetchTime": { "type": "string", "maxLength": 80 },
+        "summary": { "type": "string", "maxLength": 2000 },
+        "resortsText": { "type": "string", "maxLength": 20000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "date", "resortsText", "createdAt"]
+    },
+    "Viral": {
+      "title": "Viral Review Record",
+      "description": "Performance metrics and review notes submitted by admin or agents",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 32 },
+        "resort": { "type": "string", "maxLength": 120 },
+        "product": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 300 },
+        "metrics": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 8000 },
+        "images": { "type": "array" },
+        "submittedByUid": { "type": "string", "maxLength": 128 },
+        "submittedByName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "date", "title", "submittedByUid", "createdAt"]
+    },
+    "Script": {
+      "title": "Sales Script",
+      "description": "Agent sales script template",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "category": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 8000 },
+        "inSop": { "type": "boolean" },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "category", "title", "content", "inSop", "createdAt"]
+    },
+    "SopModule": {
+      "title": "Agent SOP Module",
+      "description": "Training handbook section",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "order": { "type": "number" },
+        "title": { "type": "string", "maxLength": 200 },
+        "content": { "type": "string", "maxLength": 20000 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "order", "title", "content", "updatedAt"]
+    },
+    "Anchor": {
+      "title": "Few-Shot Style Anchor",
+      "description": "Admin-only benchmark copywriting example",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "enabled": { "type": "boolean" },
+        "title": { "type": "string", "maxLength": 300 },
+        "content": { "type": "string", "maxLength": 12000 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "enabled", "title", "content", "createdAt"]
+    },
+    "AppConfig": {
+      "title": "Admin System Configuration",
+      "description": "Admin-only system prompt, model chain, API key, and ingest token",
+      "type": "object",
+      "properties": {
+        "key": { "type": "string", "maxLength": 64 },
+        "text": { "type": "string", "maxLength": 30000 },
+        "modelChain": { "type": "array" },
+        "value": { "type": "string", "maxLength": 1024 },
+        "token": { "type": "string", "maxLength": 256 },
+        "updatedAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["key", "updatedAt"]
+    },
+    "Upload": {
+      "title": "Uploaded Cover or Screenshot Image",
+      "description": "Compressed image stored in Firestore",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "mimeType": { "type": "string", "maxLength": 64 },
+        "dataBase64": { "type": "string", "maxLength": 950000 },
+        "sizeBytes": { "type": "number" },
+        "uploadedByUid": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 64 }
+      },
+      "required": ["id", "mimeType", "dataBase64", "sizeBytes", "uploadedByUid", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "PII-free user profile" },
+    "/users_private/{userId}": { "schema": "UserPrivate", "description": "Private user email" },
+    "/allowed_agents/{email}": { "schema": "AllowedAgent", "description": "Admin-managed agent allowlist" },
+    "/posts/{postId}": { "schema": "Post", "description": "Xiaohongshu and Xianyu posts" },
+    "/intel/{intelId}": { "schema": "Intel", "description": "Admin ski resort intel" },
+    "/virals/{viralId}": { "schema": "Viral", "description": "Post review records" },
+    "/scripts/{scriptId}": { "schema": "Script", "description": "Sales scripts" },
+    "/sop_modules/{sopId}": { "schema": "SopModule", "description": "Agent SOP handbook modules" },
+    "/anchors/{anchorId}": { "schema": "Anchor", "description": "Admin AI style anchors" },
+    "/app_config/{configKey}": { "schema": "AppConfig", "description": "Admin system settings and secrets" },
+    "/uploads/{fileId}": { "schema": "Upload", "description": "Compressed uploaded images" }
+  }
+}

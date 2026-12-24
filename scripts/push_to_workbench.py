@@ -103,19 +103,27 @@ def _direct_db_ingest_intel(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="推送本地 JSON 批次文案或情报摘要至工作台（支持离线直写数据库兜底）")
+    import os
+
+    parser = argparse.ArgumentParser(description="推送本地 JSON 批次文案或情报摘要至工作台（支持远程 Token 与离线直写兜底）")
     parser.add_argument("--mode", choices=("posts", "intel"), required=True, help="推送目标：posts 或 intel")
     parser.add_argument("--file", required=True, help="JSON 文件路径")
-    parser.add_argument("--api-base", default="http://127.0.0.1:8000", help="工作台后端地址")
+    parser.add_argument("--api-base", default="http://127.0.0.1:8000", help="工作台后端地址（如 https://xxx.run.app）")
+    parser.add_argument(
+        "--token",
+        default=os.environ.get("WORKBENCH_INGEST_TOKEN", ""),
+        help="云端工作台 X-Ingest-Token（也可通过 WORKBENCH_INGEST_TOKEN 环境变量提供）",
+    )
     args = parser.parse_args()
 
     payload = json.loads(Path(args.file).read_text(encoding="utf-8"))
     endpoint = "/api/posts/batch" if args.mode == "posts" else "/api/intel"
     url = f"{args.api_base.rstrip('/')}{endpoint}"
+    headers = {"X-Ingest-Token": args.token.strip()} if args.token.strip() else {}
 
     try:
-        with httpx.Client(timeout=12.0, trust_env=False) as client:
-            resp = client.post(url, json=payload)
+        with httpx.Client(timeout=20.0, trust_env=False) as client:
+            resp = client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             out = resp.json()
             if isinstance(out, dict):

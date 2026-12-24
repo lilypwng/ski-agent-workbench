@@ -286,7 +286,11 @@ def scrape_all(tiers: tuple[str, ...] = ("P1", "P2")) -> dict[str, Any]:
     return payload
 
 
-def push_intel_to_workbench(payload: dict[str, Any], api_base: str = "http://127.0.0.1:8000") -> None:
+def push_intel_to_workbench(
+    payload: dict[str, Any],
+    api_base: str = "http://127.0.0.1:8000",
+    token: str = "",
+) -> dict[str, Any]:
     resorts_lines = []
     for it in payload["resorts"]:
         sn = it["snow"]
@@ -313,12 +317,20 @@ def push_intel_to_workbench(payload: dict[str, Any], api_base: str = "http://127
         "resortsText": "\n".join(resorts_lines),
     }
 
+    headers = {"X-Ingest-Token": token.strip()} if token.strip() else {}
     try:
-        with httpx.Client(timeout=10.0, trust_env=False) as client:
-            resp = client.post(f"{api_base.rstrip('/')}/api/intel", json=intel_item)
+        with httpx.Client(timeout=25.0, trust_env=False) as client:
+            resp = client.post(
+                f"{api_base.rstrip('/')}/api/intel",
+                json=intel_item,
+                headers=headers,
+            )
             resp.raise_for_status()
             logger.info("已通过 HTTP 推送每日情报至工作台: %s", intel_item["id"])
+            return intel_item
     except httpx.RequestError as exc:
+        if api_base.startswith("https://"):
+            raise
         logger.info("本地工作台服务未运行 (%s)，切换为离线直写数据库模式...", exc)
         if str(BASE_DIR) not in sys.path:
             sys.path.insert(0, str(BASE_DIR))
@@ -327,18 +339,22 @@ def push_intel_to_workbench(payload: dict[str, Any], api_base: str = "http://127
         store.init_and_seed()
         store.upsert_intel(intel_item)
         logger.info("已离线直写每日情报至数据库 (%s): %s", store.mode, intel_item["id"])
+        return intel_item
 
 
 def main() -> int:
+    import os
+
     parser = argparse.ArgumentParser(description="北美滑雪研究所｜P1/P2 雪场每日情报抓取脚本")
-    parser.add_argument("--api-base", default="http://127.0.0.1:8000", help="工作台后端地址")
+    parser.add_argument("--api-base", default=os.environ.get("WORKBENCH_URL", "http://127.0.0.1:8000"), help="工作台后端地址")
+    parser.add_argument("--token", default=os.environ.get("WORKBENCH_INGEST_TOKEN", ""), help="云端工作台 X-Ingest-Token")
     parser.add_argument("--no-push", action="store_true", help="仅保存本地 JSON/MD，不推送至工作台")
     args = parser.parse_args()
 
     payload = scrape_all()
     if not args.no_push:
         try:
-            push_intel_to_workbench(payload, api_base=args.api_base)
+            push_intel_to_workbench(payload, api_base=args.api_base, token=args.token)
         except Exception as exc:
             logger.warning("推送情报至工作台失败（本地文件已保存）: %s", exc)
     print(json.dumps({"date": payload["date"], "count": len(payload["resorts"]), "fetchTime": payload["fetchTime"]}, ensure_ascii=False))
