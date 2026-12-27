@@ -90,12 +90,13 @@ class CaptureResult:
 
 
 def _resolve_resort(key: str) -> tuple[str, str, str]:
-    slug = key.strip().lower().replace(" ", "-")
+    raw_lower = key.strip().lower()
+    slug = raw_lower.replace(" ", "-")
     if slug in RESORT_TICKET_URLS:
         name, url = RESORT_TICKET_URLS[slug]
         return slug, name, url
     for k, (name, url) in RESORT_TICKET_URLS.items():
-        if slug in name.lower() or slug in k:
+        if slug in name.lower() or slug in k or k in slug or name.lower() in raw_lower:
             return k, name, url
     raise ValueError(f"未知雪场 '{key}'，支持：{', '.join(RESORT_TICKET_URLS.keys())}")
 
