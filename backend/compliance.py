@@ -38,6 +38,11 @@ AD_BANNED_WORDS = [
     "心态崩了",
     "Logo",
     "LOGO",
+    "雪场酒店",
+    "酒票打包",
+    "酒店打包",
+    "酒店套餐",
+    "单订酒店",
 ]
 
 REQUIRED_DISCLAIMER = "具体以实时报价和房态为准"

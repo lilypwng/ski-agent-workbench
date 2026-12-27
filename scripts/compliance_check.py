@@ -27,8 +27,8 @@ def check_item(item: dict[str, Any], idx: int) -> tuple[bool, list[str]]:
         errors.append(f"违禁词/土味词: {', '.join(res['adBanned'])}")
     if not res["hasDisclaimer"]:
         errors.append("缺少必带免责声明「具体以实时报价和房态为准」")
-    if any(k in combined for k in ("酒店", "打包", "套餐")) and "7 天" not in combined and "7天" not in combined:
-        errors.append("涉及酒店/套餐未提醒「提前 7 天预订」")
+    if any(k in combined for k in ("雪场酒店", "酒票打包", "酒店打包", "酒店套餐", "单订酒店")):
+        errors.append("当前仅做纯雪票业务，正文/标题请移除已下线的酒店或酒票套餐描述")
     return (len(errors) == 0, errors)
 
 

@@ -249,19 +249,17 @@
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-slate-400 font-semibold w-16 shrink-0">3级·内容</span>
-            <button onclick="setXhsFilter('category', '全部')" data-xhs-cat="全部" class="xhs-cat-pill">全部4类</button>
+            <button onclick="setXhsFilter('category', '全部')" data-xhs-cat="全部" class="xhs-cat-pill">全部3类</button>
             <button onclick="setXhsFilter('category', '政策与票务')" data-xhs-cat="政策与票务" class="xhs-cat-pill">政策与票务</button>
-            <button onclick="setXhsFilter('category', '酒店与套餐')" data-xhs-cat="酒店与套餐" class="xhs-cat-pill">酒店与套餐</button>
             <button onclick="setXhsFilter('category', '每日雪况')" data-xhs-cat="每日雪况" class="xhs-cat-pill">每日雪况</button>
             <button onclick="setXhsFilter('category', '攻略种草')" data-xhs-cat="攻略种草" class="xhs-cat-pill">攻略种草</button>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <span class="text-slate-400 font-semibold w-16 shrink-0">内部标签</span>
-            <button onclick="setXhsFilter('product', '全部')" data-xhs-prod="全部" class="xhs-prod-pill">全部产品</button>
-            <button onclick="setXhsFilter('product', 'C')" data-xhs-prod="C" class="xhs-prod-pill">C 亲友票</button>
-            <button onclick="setXhsFilter('product', 'B')" data-xhs-prod="B" class="xhs-prod-pill">B 渠道雪票</button>
-            <button onclick="setXhsFilter('product', 'A')" data-xhs-prod="A" class="xhs-prod-pill">A 酒店</button>
-            <button onclick="setXhsFilter('product', 'D')" data-xhs-prod="D" class="xhs-prod-pill">D 酒票套餐</button>
+            <button onclick="setXhsFilter('product', '全部')" data-xhs-prod="全部" class="xhs-prod-pill">全部雪票通道</button>
+            <button onclick="setXhsFilter('product', 'B')" data-xhs-prod="B" class="xhs-prod-pill">B 合作渠道雪票(主力)</button>
+            <button onclick="setXhsFilter('product', 'B+C')" data-xhs-prod="B+C" class="xhs-prod-pill">B+C 双通道叠加</button>
+            <button onclick="setXhsFilter('product', 'C')" data-xhs-prod="C" class="xhs-prod-pill">C 亲友票(少量余量)</button>
           </div>
         </div>
       </div>
@@ -304,11 +302,10 @@
               <option value="P3">P3 其他</option>
             </select>
             <select id="xy-prod-filter" onchange="renderXianyu()" class="px-2.5 py-1.5 bg-slate-50 border border-slate-200 rounded-lg">
-              <option value="全部">全部产品标签</option>
-              <option value="C">C 亲友票</option>
-              <option value="B">B 渠道雪票</option>
-              <option value="A">A 酒店</option>
-              <option value="D">D 酒票套餐</option>
+              <option value="全部">全部雪票标签</option>
+              <option value="B">B 合作渠道雪票(主力)</option>
+              <option value="B+C">B+C 双通道叠加</option>
+              <option value="C">C 亲友票(少量余量)</option>
             </select>
           </div>
         </div>
@@ -354,7 +351,7 @@
           </div>
           <div>
             <label class="block text-slate-500 font-medium mb-1">默认内部产品标签</label>
-            <input id="dir-prod" type="text" value="C" placeholder="仅内部: A+D / B+C / C" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl" />
+            <input id="dir-prod" type="text" value="B+C" placeholder="仅内部: B / B+C / C" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl" />
           </div>
         </div>
 
@@ -502,7 +499,6 @@
                 <label class="block text-slate-500 font-medium mb-1">内容类型</label>
                 <select id="imp-cat" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
                   <option value="政策与票务">政策与票务（雪票省钱）</option>
-                  <option value="酒店与套餐">酒店与套餐（酒+票打包）</option>
                   <option value="每日雪况">每日雪况（暴雪/红绿灯）</option>
                   <option value="攻略种草">攻略种草（避坑/对比）</option>
                 </select>
@@ -510,10 +506,9 @@
               <div>
                 <label class="block text-slate-500 font-medium mb-1">主打产品重点（正文用大白话讲清）</label>
                 <select id="imp-prod" class="w-full px-2.5 py-2 bg-slate-50 border border-slate-200 rounded-xl">
-                  <option value="C|官方 Epic Friend Ticket 亲友折扣票（官网实名发带Barcode邮件到个人邮箱，Direct-to-Lift刷码进闸机，低至5折）">官方 Epic Friend Ticket 亲友票</option>
-                  <option value="B+C|官方 Epic Friend Ticket 亲友折扣票 与 旅行社渠道优惠雪票（均低至5折）">Friend Ticket + 旅行社优惠雪票</option>
-                  <option value="A+D|Epic 旗下雪场酒店旅行社渠道（5-6折，最晚提前7天预订）及 雪场酒店+雪票一起打包预订（总价低至5折）">雪场酒店 + 酒票打包低至5折</option>
-                  <option value="A|Epic 旗下雪场官方酒店旅行社渠道预订（5-6折，最晚入住前7天预订）">单订雪场酒店（提前7天）</option>
+                  <option value="B|合作旅行社及雪场特惠雪票通道（主力：低至5折，正规实名出票，不受个人季卡名额限制，多人组局/旺季/连滑多天稳出）">合作旅行社及雪场特惠雪票通道（主力）</option>
+                  <option value="B+C|主力合作旅行社及雪场特惠雪票通道 + 叠加少量剩余官方 Epic Friend Ticket 亲友折扣票（均低至5折，正规实名非租卡）">合作渠道主力 + 叠加少量亲友票</option>
+                  <option value="C|少量剩余官方 Epic Friend Ticket 亲友折扣票（先到先得，官网实名发带Barcode邮件到个人邮箱，低至5折）">少量剩余官方 Friend Ticket 亲友票</option>
                 </select>
               </div>
               <div>
@@ -578,14 +573,14 @@
     <section id="view-products" class="hidden space-y-5">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
         <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">📦 A/B/C/D 产品库：内部编号 vs 对外客户大白话翻译</h2>
-          <p class="text-xs text-slate-500 mt-0.5">铁律：左侧编号仅供团队内部管理和筛选使用，<b>对外小红书/闲鱼正文及客户沟通中严禁出现 A/B/C/D 或“内部渠道”字样</b>，必须使用右侧客户秒懂的大白话。</p>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">📦 纯雪票产品库（合作渠道主力 + 少量亲友票）：内部编号 vs 对外客户大白话翻译</h2>
+          <p class="text-xs text-slate-500 mt-0.5">铁律：已全面停止酒店/酒票套餐业务；左侧编号仅供团队内部管理和筛选使用，<b>对外小红书/闲鱼正文及客户沟通中严禁出现 B/C/B+C 或“内部渠道”“官方合作”字样</b>，必须使用右侧客户秒懂的大白话。</p>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th class="py-2.5 px-3 font-semibold rounded-tl-xl w-24">内部编号</th>
+                <th class="py-2.5 px-3 font-semibold rounded-tl-xl w-36 whitespace-nowrap">内部编号</th>
                 <th class="py-2.5 px-3 font-semibold">内部产品说明与硬条件</th>
                 <th class="py-2.5 px-3 font-semibold rounded-tr-xl bg-emerald-50/70 text-emerald-900">对外必须说的客户大白话翻译</th>
               </tr>
@@ -602,7 +597,7 @@
             <i data-lucide="shield-alert" class="w-5 h-5"></i>
             <span>🔍 文案一键合规与内部代号泄密检测器</span>
           </h3>
-          <span class="text-xs text-slate-500">4 项全自动扫描：内部代号泄密 · 平台风控词 · 广告法禁词 · 必带免责</span>
+          <span class="text-xs text-slate-500">4 项全自动扫描：内部代号泄密 · 平台风控词 · 广告法与停办酒店禁词 · 必带免责</span>
         </div>
 
         <textarea id="full-checker-input" rows="5" oninput="runFullChecker()" placeholder="粘贴任意小红书正文、闲鱼文案或评论区回复，实时排雷..." class="w-full p-3.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-400 focus:bg-white"></textarea>
@@ -638,10 +633,9 @@
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1">关联产品（内部标记）</label>
               <select id="v-product" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl">
-                <option value="C">C Friend Ticket</option>
-                <option value="A+D">A+D 酒店与酒票套餐</option>
-                <option value="B+C">B+C 雪票渠道</option>
-                <option value="A">A 单订酒店</option>
+                <option value="B">B 合作渠道雪票（主力）</option>
+                <option value="B+C">B+C 双通道雪票叠加</option>
+                <option value="C">C Friend Ticket（少量余量）</option>
               </select>
             </div>
           </div>
@@ -702,7 +696,7 @@
     <section id="view-scripts" class="hidden space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">💬 销售话术区（已完整融合 SOP 7 条 + 新产品 2 条）</h2>
+          <h2 class="text-base sm:text-lg font-bold text-slate-900">💬 销售话术区（纯雪票双通道完整话术库）</h2>
           <p class="text-xs text-slate-500">点击 ⭐「加入 SOP」实时同步到代理商培训手册，支持一键复制</p>
         </div>
         <button onclick="openScriptModal()" class="admin-only inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-alpine-600 hover:bg-alpine-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
@@ -719,7 +713,7 @@
     <section id="view-sop" class="hidden space-y-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-lg font-bold text-slate-900">📘 代理商 SOP 培训手册（已融合最新 SOP 与酒店/套餐规则）</h2>
+          <h2 class="text-lg font-bold text-slate-900">📘 代理商纯雪票双通道 SOP 培训手册（合作渠道主力 + 少量亲友票）</h2>
           <p class="text-xs text-slate-500 mt-0.5">模块 1–4 支持在线编辑；模块 5 自动汇总话术区所有 ⭐ 标星话术</p>
         </div>
         <div class="flex items-center gap-2">
@@ -856,10 +850,10 @@
           <div><label class="block text-xs text-slate-500 mb-1">日期</label><input id="pm-date" type="date" required class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs" /></div>
           <div><label class="block text-xs text-slate-500 mb-1">雪场分级</label><select id="pm-tier" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"><option value="P1">P1 核心6家</option><option value="P2">P2 重点5家</option><option value="P3">P3 其他</option></select></div>
           <div><label class="block text-xs text-slate-500 mb-1">雪场名称</label><input id="pm-resort" type="text" placeholder="Vail / Whistler" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs" /></div>
-          <div><label class="block text-xs text-slate-500 mb-1">内部产品标签</label><input id="pm-product" type="text" placeholder="仅内部: A+D / C" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs" /></div>
+          <div><label class="block text-xs text-slate-500 mb-1">内部产品标签</label><input id="pm-product" type="text" placeholder="仅内部: B / B+C / C" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs" /></div>
         </div>
         <div class="grid grid-cols-2 gap-2.5">
-          <div><label class="block text-xs text-slate-500 mb-1">内容类型</label><select id="pm-cat" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"><option value="酒店与套餐">酒店与套餐</option><option value="政策与票务">政策与票务</option><option value="每日雪况">每日雪况</option><option value="攻略种草">攻略种草</option></select></div>
+          <div><label class="block text-xs text-slate-500 mb-1">内容类型</label><select id="pm-cat" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"><option value="政策与票务">政策与票务</option><option value="每日雪况">每日雪况</option><option value="攻略种草">攻略种草</option></select></div>
           <div><label class="block text-xs text-slate-500 mb-1">雪卡</label><select id="pm-pass" class="w-full px-2.5 py-1.5 border border-slate-200 rounded-xl text-xs bg-white"><option value="Epic Pass">Epic Pass</option><option value="Ikon Pass">Ikon Pass</option></select></div>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -876,7 +870,7 @@
           </div>
         </div>
         <div><label class="block text-xs text-slate-500 mb-1">标题（严禁含内部编号）</label><input id="pm-title" type="text" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-medium" /></div>
-        <div><label class="block text-xs text-slate-500 mb-1">正文与标签（严禁含 A+D/B+C 等内部编号）</label><textarea id="pm-body" rows="7" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs leading-relaxed"></textarea></div>
+        <div><label class="block text-xs text-slate-500 mb-1">正文与标签（严禁含 B/C/B+C 等内部编号及酒店内容）</label><textarea id="pm-body" rows="7" required class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs leading-relaxed"></textarea></div>
         <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
           <div class="text-xs font-semibold text-slate-700">📊 复盘数据（选填）</div>
           <div class="grid grid-cols-3 sm:grid-cols-6 gap-2">
@@ -1054,7 +1048,7 @@
     // =========================================================================
     const LEAK_PATTERNS = [/\bA\+D\b/i, /\bB\+C\b/i, /\bA\+C\b/i, /产品\s?[ABCD]/i, /内部渠道/, /[ABCD]\s?渠道/];
     const RISK_WORDS = ['私我', '私信我', '加V', '加v', 'VX', 'vx', '微信', '威信', '卖票', '转账', '代购'];
-    const AD_BANNED_WORDS = ['保证有房', '官方授权', '官方合作', '最低价', '全网第一', '老铁们', '老炮儿', '真香', '心态崩了', 'Logo', 'LOGO'];
+    const AD_BANNED_WORDS = ['保证有房', '官方授权', '官方合作', '最低价', '全网第一', '老铁们', '老炮儿', '真香', '心态崩了', 'Logo', 'LOGO', '雪场酒店', '酒票打包', '酒店打包', '酒店套餐', '单订酒店'];
     const REQUIRED_DISCLAIMER = '具体以实时报价和房态为准';
 
     function inspectText(text = '') {
@@ -1783,7 +1777,7 @@
         document.getElementById('pm-tier').value = p.tier || 'P1';
         document.getElementById('pm-resort').value = p.resort || '';
         document.getElementById('pm-product').value = p.product || '';
-        document.getElementById('pm-cat').value = p.category || '酒店与套餐';
+        document.getElementById('pm-cat').value = (p.category && p.category !== '酒店与套餐') ? p.category : '政策与票务';
         document.getElementById('pm-pass').value = p.pass || 'Epic Pass';
         document.getElementById('pm-cover').value = p.coverSuggestion || '';
         document.getElementById('pm-cover-url').value = p.coverImageUrl || '';
@@ -1795,7 +1789,8 @@
         document.getElementById('pm-id').value = '';
         document.getElementById('pm-date').value = new Date().toISOString().slice(0, 10);
         document.getElementById('pm-resort').value = '';
-        document.getElementById('pm-product').value = 'C';
+        document.getElementById('pm-product').value = 'B+C';
+        document.getElementById('pm-cat').value = '政策与票务';
         document.getElementById('pm-cover').value = '';
         document.getElementById('pm-cover-url').value = '';
         document.getElementById('pm-title').value = '';
@@ -1891,17 +1886,17 @@
     };
 
     window.fillDirectDemo = () => {
-      document.getElementById('dir-raw-text').value = `【主图建议】用 Vail 12/25 单日 $335 官网截图红框圈出原价，顶部黑红大字：“圣诞去 Vail 别硬订！这样打包省一半”
-【标题】圣诞去 Vail 滑三天预算直接起飞？别在官网分开硬订，说个省一半的路子🎿
+      document.getElementById('dir-raw-text').value = `【主图建议】用 Vail 官网单日 $335 窗口票价原生截图，红框圈出原价，截图内极简红字：“旺季窗口价太狠，千万别硬买！”
+【标题】跨年和1月去 Vail 滑三天票价直接看麻了😭别在官网硬买单日票，说个稳省一半的渠道🎿
 【正文】
-昨晚帮一个准备寒假去 Vail 的雪友算了一笔账，直接看麻了：12/25 当天官网单日雪票干到 $335，再加上雪场边上酒店一晚动辄大几百刀，两个人滑三天预算直接起飞😭
+昨晚帮几个准备 1 月寒假组局去 Vail 的留学生算了一笔雪票账，直接看傻了：Epic 季卡早就停售了，现在官网单日窗口票干到 $335 一天，四个人连滑三天光雪票就奔着四千刀去了😭
 
-如果你的酒店和雪票都还没敲定，其实可以走旅行社渠道把「雪场酒店 + 雪票」一起打包预订，总价能做到低至 5 折。提前说清楚两个硬条件：酒店最晚需要提前 7 天预订，且旺季房源变动快，具体以实时报价和房态为准。
+现在我这边手里季卡附带的亲友票名额剩得不多了，主要通过合作旅行社以及雪场特惠雪票通道帮大家查价订票，再叠加手里少量剩余的官方亲友折扣票余量，正规实名出票能做到低至 5 折，绝非容易被抓包封卡的租卡/拼卡！而且合作渠道不受个人季卡名额限制，多人组局、旺季或连滑多天都能一次对齐。
 
-有计划去 Vail / Tahoe / Whistler 的雪友，评论区留【雪场 + 入住和滑雪日期 + 人数】，我按顺序帮你查实时房态和打包参考价🙌
+动态票价越临近出行越贵，具体以实时报价和房态为准。有计划去 Vail / Tahoe / Whistler / Park City 的雪友，评论区留【雪场 + 滑雪日期 + 天数/人数】，我按顺序帮你查实时渠道参考价🙌
 
 #Vail滑雪 #北美滑雪 #留学生滑雪`;
-      showToast('已填入示范成稿，点击下方即可测试零改写解析');
+      showToast('已填入纯雪票示范成稿，点击下方即可测试零改写解析');
     };
 
     function detectResortFromText(txt, fallback) {
@@ -1915,7 +1910,7 @@
       if (!raw) { showToast('请先粘贴 Neon / Carbon 生成的成稿'); return; }
       const target = document.getElementById('dir-target').value;
       const defResort = document.getElementById('dir-resort').value.trim();
-      const defProd = document.getElementById('dir-prod').value.trim() || 'C';
+      const defProd = document.getElementById('dir-prod').value.trim() || 'B+C';
 
       const chunks = raw.split(/\n\s*---+\s*\n/).map(c => c.trim()).filter(Boolean);
       state.directPreviewList = chunks.map((chunk, idx) => {
@@ -1931,7 +1926,7 @@
           tempId: `dir-${Date.now()}-${idx}`,
           platform: isXy ? 'xianyu' : 'xhs',
           resort: detectResortFromText(chunk, defResort),
-          category: /酒店|打包|套餐/.test(chunk) ? '酒店与套餐' : (/暴雪|雪况|雪底/.test(chunk) ? '每日雪况' : '政策与票务'),
+          category: /暴雪|雪况|雪底|降雪/.test(chunk) ? '每日雪况' : (/攻略|避坑|对比|路线/.test(chunk) ? '攻略种草' : '政策与票务'),
           product: defProd,
           coverSuggestion: coverMatch ? coverMatch[1].trim() : '原生官网价格截图 + 红框圈出原价 + 极简黑红粗体大字',
           title,
@@ -1947,7 +1942,7 @@
       if (!raw) { showToast('请先粘贴 Neon / Carbon 生成的成稿'); return; }
       const target = document.getElementById('dir-target').value;
       const defResort = document.getElementById('dir-resort').value.trim();
-      const defProd = document.getElementById('dir-prod').value.trim() || 'C';
+      const defProd = document.getElementById('dir-prod').value.trim() || 'B+C';
       const btn = document.getElementById('btn-ai-direct');
       btn.disabled = true;
       btn.innerHTML = '<span>⏳ AI 正在一字不改拆解结构...</span>';
@@ -2302,10 +2297,10 @@
             resort: "Park City",
             tier: "P1",
             category: "每日雪况",
-            product: "C",
+            product: "B+C",
             title: "Park City 48小时暴雪30cm！本周刷道太舒服了❄️",
-            coverSuggestion: "Park City 官网最新雪况图 + 红框圈出 48h 新雪量（零 Logo）",
-            body: "刚刷到 Park City 最新官方雪况，近 48 小时狂下 30cm（12 in），雪底已经到 79cm，未来三天预报大晴天，简直不要太爽！\n\n如果这周准备冲粉雪但还没买季卡，别去窗口原价硬买。用季卡附带的官方 Epic Friend Ticket 亲友折扣票可以低至 5 折，官网实名发带 Barcode 的确认邮件到你自己邮箱，直接刷码进闸机，非租卡非拼卡。\n\n具体以实时报价和房态为准。准备这周去的雪友评论区留【Park City + 日期 + 天数】，顺手帮你对一下余位🙌\n\n#ParkCity滑雪 #北美滑雪 #粉雪"
+            coverSuggestion: "Park City 官网最新票价截图 + 红框圈出窗口原价（零 Logo）",
+            body: "刚刷到 Park City 最新官方雪况，近 48 小时狂下 30cm（12 in），雪底已经到 79cm，未来三天预报大晴天，简直不要太爽！\n\n如果这周准备冲粉雪但没买季卡，别去窗口原价硬买单日票。现在我们主要通过合作旅行社及雪场特惠雪票通道帮大家查价订票，再叠加手里少量剩余的官方 Epic Friend Ticket 亲友折扣票余量，正规实名出票能做到低至 5 折，非租卡非拼卡。\n\n具体以实时报价和房态为准。准备这周去的雪友评论区留【Park City + 日期 + 天数/人数】，顺手帮你核一下实时报价🙌\n\n#ParkCity滑雪 #北美滑雪 #粉雪"
           }
         ]
       };
@@ -2400,7 +2395,7 @@
     function renderProductsTab() {
       document.getElementById('products-table-body').innerHTML = state.products.map(pr => `
         <tr class="hover:bg-slate-50/50">
-          <td class="py-3 px-3 align-top"><span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-xs">产品 ${esc(pr.code)}</span></td>
+          <td class="py-3 px-3 align-top whitespace-nowrap"><span class="inline-block px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-xs">产品 ${esc(pr.code)}</span></td>
           <td class="py-3 px-3 text-slate-600 align-top leading-relaxed">${esc(pr.internal)}</td>
           <td class="py-3 px-3 text-emerald-900 bg-emerald-50/30 font-medium align-top leading-relaxed">${esc(pr.plain)}</td>
         </tr>
@@ -2424,7 +2419,7 @@
       out.innerHTML =
         card(r.leaks.length === 0, '1. 内部代号泄密', r.leaks.length ? `发现泄密：${r.leaks.join('、')}` : '无 A+D / B+C / 内部渠道等泄密') +
         card(r.risks.length === 0, '2. 平台风控红线词', r.risks.length ? `发现敏感词：${r.risks.join('、')}` : '无私我/加V/微信/转账等词') +
-        card(r.adBanned.length === 0, '3. 广告法与土味禁词', r.adBanned.length ? `发现禁词：${r.adBanned.join('、')}` : '无保证有房/最低价/老铁们/老炮儿等词') +
+        card(r.adBanned.length === 0, '3. 广告法与停办酒店禁词', r.adBanned.length ? `发现禁词：${r.adBanned.join('、')}` : '无保证有房/官方合作/最低价/老铁们/停办酒店等词') +
         card(r.hasDisclaimer, '4. 必带免责声明', r.hasDisclaimer ? '已包含「具体以实时报价和房态为准」' : '缺少「具体以实时报价和房态为准」');
     };
 

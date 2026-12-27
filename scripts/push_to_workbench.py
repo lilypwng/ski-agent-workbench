@@ -67,7 +67,7 @@ def _direct_db_ingest_posts(payload: Any) -> dict[str, Any]:
             "tier": raw.get("tier", "P1"),
             "resort": resort,
             "category": category,
-            "product": raw.get("product", "C"),
+            "product": raw.get("product", "B+C"),
             "sourceBadge": raw.get("sourceBadge", "🤖 定时自动入库"),
             "filename": raw.get("filename") or f"{post_date}_{resort}_{category}_{title[:12]}",
             "fetchTime": raw.get("fetchTime") or datetime.now().strftime("%Y-%m-%d %H:%M 自动推送"),

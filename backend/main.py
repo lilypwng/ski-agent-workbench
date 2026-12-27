@@ -762,7 +762,7 @@ async def ai_direct_parse(
     raw = str(payload.get("rawText") or "").strip()
     target = str(payload.get("target") or "auto")
     def_resort = str(payload.get("defaultResort") or "自动识别")
-    def_prod = str(payload.get("defaultProduct") or "C")
+    def_prod = str(payload.get("defaultProduct") or "B+C")
     if not raw:
         raise HTTPException(status_code=400, detail="请先粘贴成稿内容")
 
@@ -775,7 +775,7 @@ async def ai_direct_parse(
     )
     user_prompt = (
         f"目标分区偏好：{target}，默认雪场：{def_resort}，默认产品标签：{def_prod}。\n"
-        '请返回 JSON 数组：[{"platform":"xhs"|"xianyu","resort":"雪场名","category":"政策与票务"|"酒店与套餐"|"每日雪况"|"攻略种草",'
+        '请返回 JSON 数组：[{"platform":"xhs"|"xianyu","resort":"雪场名","category":"政策与票务"|"每日雪况"|"攻略种草",'
         f'"product":"{def_prod}","coverSuggestion":"主图建议","title":"原文标题(一字不改)","body":"原文正文(一字不改)"'
         f"}}]\n\n待拆解原文：\n{raw}"
     )
@@ -944,25 +944,25 @@ async def generate_daily_ops_briefing(
         else "（今日尚未运行雪场官网爬虫，请直接结合 Google 实时搜索核实当日雪况）"
     )
 
-    briefing_prompt = f"""今天是 {target_date}。请检索过去 24 小时最新全网公开动态，并结合下方实采雪况，为「北美滑雪研究所」小红书矩阵输出一份高质量、可直接指导当日选题的《每日运营与获客简报》：
+    briefing_prompt = f"""今天是 {target_date}。请检索过去 24 小时最新全网公开动态，并结合下方实采雪况，为「北美滑雪研究所」小红书矩阵输出一份高质量、可直接指导当日选题的《每日运营与获客简报》（注意：目前账号只做北美纯雪票业务——主力为合作旅行社及雪场特惠雪票通道，叠加少量剩余的 Epic Friend Ticket 亲友票名额，**严禁再写酒店预订或酒票打包套餐**）：
 
 {snow_context}
 
-请严格按以下 4 大模块输出清晰的结构化简报（不要空泛套话，必须给出具体雪场、具体规则细节与可直接落地的标题）：
-1）【Vail 及北美 Epic 热门雪场最新雪况 + Peak Dates / Friend Ticket 规则动态】
+请严格按以下 4 大模块输出清晰的结构化简报（不要空泛套话，必须给出具体雪场、具体规则细节与可直接落地的纯雪票标题）：
+1）【Vail 及北美 Epic 热门雪场最新雪况 + Peak Dates / 雪票通道与 Friend Ticket 热点】
    - 汇总 Vail、Park City、Breckenridge、Beaver Creek、Heavenly、Whistler 等最新降雪/降温/开放动态（严禁编造未获取的数据）。
-   - 梳理当前雪季 Epic Restricted Peak Dates（11/27-28、12/26-31、1/16、2/13-14）以及 Epic Friend Ticket 最新计费、50% off 成人窗口价规则、Direct-to-Lift 手机激活/窗口核验要求、退改截止（票面最后一天 17:00 MT）与抵扣次年季卡的讨论热点与雪友常见误区。
-2）【小红书近期北美滑雪 & 留学生组局热门选题与高频搜索词】
-   - 提炼当前时间节点（如圣诞/跨年/寒假/周末粉雪）小红书北美留学生及华人雪友的高频搜索词（10-15 个）与高互动组局/避坑切入点。
+   - 梳理当前雪季 Epic Restricted Peak Dates（11/27-28、12/26-31、1/16、2/13-14）、单日窗口高价痛点，以及合作旅行社/雪场特惠雪票通道（不受季卡名额限制、适合多人/旺季）叠加少量 Epic Friend Ticket（50% off 成人窗口价、退改截止票面最后一天 17:00 MT、可抵次年季卡）的雪友高频问题。
+2）【小红书近期北美滑雪 & 留学生组局雪票热门选题与高频搜索词】
+   - 提炼当前时间节点小红书北美留学生及华人雪友的高频搜索词（10-15 个）与高互动雪票避坑/追粉组局切入点（纯雪票，不写酒店）。
 3）【小红书最新私信/评论区引流、票务交易合规与限流红线提醒】
    - 结合小红书《交易导流违规管理细则》及近期风控重点，明确提醒评论区/私信/主页/群聊严禁出现的导流词、变形谐音与站外交易诱导行为，给出安全互动承接动作。
-4）【5-10 个面向北美留学生及华人群体的高转化选题与标题建议】
-   - 给出 8 个左右可直接拍板成稿的高点击、去广告味选题（每个包含：目标雪场、痛点切入点、合规标题建议、自然带出的大白话产品方向；注意严禁出现 A/B/C/D 等内部代号，也严禁出现私我/加V/最低价等违禁词）。"""
+4）【5-10 个面向北美留学生及华人群体的高转化纯雪票选题与标题建议】
+   - 给出 8 个左右可直接拍板成稿的高点击、去广告味纯雪票选题（每个包含：目标雪场、雪票痛点切入点、合规标题建议、自然带出的大白话渠道方向——优先主打合作旅行社及雪场特惠雪票通道，按需叠加少量亲友票余量；严禁出现酒店/套餐、严禁出现 A/B/C/D 内部代号、严禁出现官方合作/官方授权/私我/加V/最低价等违禁词）。"""
 
     try:
         res = await call_gemini_with_fallback(
             parts=[{"text": briefing_prompt}],
-            system_instruction="你是「北美滑雪研究所」首席增长与合规运营主编，擅长结合北美雪场实时动态与小红书最新风控规则制定高转化内容策略。",
+            system_instruction="你是「北美滑雪研究所」首席增长与合规运营主编（纯雪票专营），擅长结合北美雪场实时动态与小红书最新风控规则制定高转化内容策略。",
             model_chain=cfg["modelChain"],
             api_key=api_key,
             json_mode=False,
@@ -977,7 +977,7 @@ async def generate_daily_ops_briefing(
         "id": briefing_id,
         "date": target_date,
         "fetchTime": f"{datetime.now().strftime('%Y-%m-%d %H:%M')} 实时检索简报 ({res['modelUsed']})",
-        "summary": f"📊 【每日运营与获客简报｜{target_date}】含 Epic 最新雪况与 Friend Ticket 热点、小红书高频搜索词、最新引流限流红线及 5-10 个高转化选题建议",
+        "summary": f"📊 【每日纯雪票运营与获客简报｜{target_date}】含 Epic 最新雪况与雪票热点、小红书高频搜索词、最新引流限流红线及 5-10 个高转化纯雪票选题",
         "resortsText": res["text"],
     }
     saved = store.upsert_intel(briefing_item)
@@ -995,7 +995,7 @@ async def auto_generate_daily_posts(
     _actor: AuthUser = Depends(require_admin_or_ingest_token),
 ) -> dict[str, Any]:
     """
-    Generate daily Xiaohongshu + Xianyu posts directly from the latest real-time snow intel
+    Generate daily Xiaohongshu + Xianyu pure lift-ticket posts directly from the latest real-time snow intel
     AND today's Operations & Acquisition Briefing, enforce compliance, and publish to the workbench.
     """
     store.init_and_seed()
@@ -1056,22 +1056,23 @@ async def auto_generate_daily_posts(
         f"各雪场实时雪况与开放状态：\n{target_intel.get('resortsText', '')}"
     )
     if briefing_doc:
-        intel_context += f"\n\n【当日运营与获客简报（优先从中挑选最高转化选题切入）】：\n{briefing_doc.get('resortsText', '')[:4500]}"
+        intel_context += f"\n\n【当日运营与获客简报（优先从中挑选最高转化纯雪票选题切入）】：\n{briefing_doc.get('resortsText', '')[:4500]}"
 
-    gen_prompt = f"""请基于以下【当日真实采集的北美雪场实时情报与运营获客简报】，自动策划并生成今日可上架高质量帖子：
+    gen_prompt = f"""请基于以下【当日真实采集的北美雪场实时情报与运营获客简报】，自动策划并生成今日可上架高质量【纯雪票】帖子（**已全面停做酒店与酒票打包，全文严禁出现订酒店、酒票套餐或提前7天订房字样**）：
 {intel_context}
 
 【任务要求】：
-1. 生成 {xhs_count} 篇小红书自取笔记 + {xianyu_count} 篇闲鱼商品文案（不同帖子必须选择不同雪场或不同痛点切入，严禁同质化）：
-   - 第 1 篇小红书：优先挑选当日新雪量/雪况最亮眼的雪场（或 Peak Dates 限流/窗口高价痛点），写「每日雪况 / 政策与票务」，自然带出官方亲友折扣票或旅行社优惠雪票（低至 5 折，具体以实时报价和房态为准）。
-   - 第 2 篇小红书（如需要）：面向北美留学生/华人寒假与节假日组局住宿痛点，选另一个热门雪场（如 Vail / Whistler Blackcomb / Park City / Heavenly / Breckenridge），写「酒店与套餐」或「攻略种草」，自然带出雪场酒店或酒店+雪票打包（总价低至 5 折，最晚入住前 7 天预订，具体以实时报价和房态为准）。
-   - 闲鱼文案（如需要）：高效交易向结构化文案，清晰写明雪场中英文名、低至 5 折、具体以实时报价和房态为准、实名出票发本人邮箱带 Barcode、拍前核价。
+1. 生成 {xhs_count} 篇小红书自取笔记 + {xianyu_count} 篇闲鱼商品文案（不同帖子必须选择不同雪场或不同痛点切入，严禁同质化，全部聚焦纯雪票）：
+   - 第 1 篇小红书：优先挑选当日新雪量/雪况最亮眼的雪场（或 Peak Dates 限滑/窗口高价痛点），写「每日雪况」或「政策与票务」，主打**合作旅行社及雪场特惠雪票通道（主力）**叠加少量剩余的官方亲友折扣票名额（低至 5 折，具体以实时报价和房态为准）。
+   - 第 2 篇小红书（如需要）：面向北美留学生/华人多人组局、连滑多天或怕踩违规租卡封号坑的痛点，选另一个热门雪场（如 Vail / Whistler Blackcomb / Park City / Heavenly / Breckenridge），写「政策与票务」或「攻略种草」，重点讲透**合作旅行社及雪场特惠雪票通道不受个人季卡名额限制、多人/旺季稳出正规实名雪票**（低至 5 折，具体以实时报价和房态为准）。
+   - 闲鱼文案（如需要）：纯雪票高效交易向结构化文案，清晰写明雪场中英文名、主力合作旅行社及雪场特惠雪票通道 + 少量剩余官方亲友票、低至 5 折、具体以实时报价和房态为准、正规实名出票、拍前核价。
 2. 【数据真实性铁律】：严禁编造任何未获取的雪况数字或官网票价！如果某雪场字段标注为「未获取」，绝不可编造该字段数值。
 3. 【绝对合规红线】：
-   - 标题与正文中严禁出现任何内部编号（严禁出现 产品A/B/C/D、A+D、B+C、内部渠道、A渠道 等字样），一律用客户听得懂的大白话！
+   - 全文严禁提及酒店预订、酒店打包或酒票套餐！
+   - 标题与正文中严禁出现任何内部编号（严禁出现 产品A/B/C/D、A+D、B+C、内部渠道、B渠道 等字样），一律用客户听得懂的大白话！
    - 严禁出现违禁词：保证有房、官方授权、官方合作、最低价、全网第一、私我、私信我、加V、微信、VX、卖票、转账、代购、老铁们、老炮儿、Logo。
    - 每篇正文都必须包含完整免责声明：「具体以实时报价和房态为准」。
-   - 小红书文末引导评论区留下【雪场 + 日期 + 天数/人数】，封面采用原生官网票价截图内红框标注风（零官方Logo），并为每篇小红书提供 2 行极简封面红字 `coverNote`（例如 `"圣诞周千万别硬买\\n！！！"`，每行不超过 9 个字）。
+   - 小红书文末引导评论区留下【雪场 + 日期 + 天数/人数】，封面采用原生官网票价截图内红框标注风（零官方Logo），并为每篇小红书提供 2 行极简封面红字 `coverNote`（例如 `"旺季窗口价太狠\\n千万别硬买！"`，每行不超过 9 个字）。
 
 请严格返回 JSON 对象：
 {{
@@ -1080,11 +1081,11 @@ async def auto_generate_daily_posts(
       "platform": "xhs" 或 "xianyu",
       "tier": "P1" 或 "P2",
       "resort": "标准雪场英文名（Vail / Whistler Blackcomb / Park City / Breckenridge / Beaver Creek / Heavenly / Keystone / Northstar / Kirkwood / Stowe）",
-      "category": "每日雪况" | "政策与票务" | "酒店与套餐" | "攻略种草",
-      "product": "仅用于工作台内部筛选标签：C / B+C / A+D / A（绝不能出现在title或body中）",
+      "category": "每日雪况" | "政策与票务" | "攻略种草",
+      "product": "仅用于工作台内部筛选标签：B（主力合作渠道雪票） / B+C（合作渠道+少量亲友票） / C（少量亲友票）",
       "coverSuggestion": "原生红框封面建议（无官方Logo）",
-      "coverNote": "两行截图内极简红字标注（用\\n换行，如：圣诞窗口价太狠\\n千万别硬买！）",
-      "title": "吸引点击且合规的标题",
+      "coverNote": "两行截图内极简红字标注（用\\n换行，如：旺季窗口价太狠\\n千万别硬买！）",
+      "title": "吸引点击且合规的纯雪票标题",
       "body": "完整正文与标签"
     }}
   ]
@@ -1121,11 +1122,14 @@ async def auto_generate_daily_posts(
             continue
 
         chk = inspect_text(f"{title}\n{body}")
-        if not chk["ok"]:
+        has_hotel = any(k in f"{title}\n{body}" for k in ("酒店", "酒票", "打包套餐", "提前7天", "提前 7 天"))
+        if not chk["ok"] or has_hotel:
             fix_prompt = (
-                "以下文案未通过合规质检，请在不改变原意和真实数据的前提下修复全部违规项，返回严格 JSON {\"title\": \"...\", \"body\": \"...\"}：\n"
-                f"违规详情：{json.dumps(chk, ensure_ascii=False)}\n"
-                "必须清除全部内部代号（A/B/C/D、A+D、B+C、内部渠道）和全部违禁词，并确保正文包含「具体以实时报价和房态为准」。\n"
+                "以下文案未通过合规或纯雪票业务质检，请在不改变真实数据的前提下修复全部问题，返回严格 JSON {\"title\": \"...\", \"body\": \"...\"}：\n"
+                f"合规详情：{json.dumps(chk, ensure_ascii=False)}；是否误含酒店/套餐内容：{has_hotel}\n"
+                "要求：1) 彻底删除任何酒店/打包套餐/提前7天订房内容，只保留合作旅行社及雪场特惠雪票通道+少量亲友票；"
+                "2) 清除全部内部代号（A/B/C/D、A+D、B+C、内部渠道）和全部违禁词（含官方合作、官方授权等）；"
+                "3) 确保正文包含「具体以实时报价和房态为准」。\n"
                 f"原标题：{title}\n原正文：\n{body}"
             )
             try:
@@ -1141,17 +1145,21 @@ async def auto_generate_daily_posts(
                 title = str(fixed.get("title") or title).strip()
                 body = str(fixed.get("body") or body).strip()
                 chk = inspect_text(f"{title}\n{body}")
+                has_hotel = any(k in f"{title}\n{body}" for k in ("酒店", "酒票", "打包套餐"))
             except Exception:
                 pass
 
-        if not chk["ok"]:
-            skipped_noncompliant.append({"title": title, **chk})
+        if not chk["ok"] or has_hotel:
+            skipped_noncompliant.append({"title": title, "hasHotel": has_hotel, **chk})
             continue
 
         platform = "xianyu" if raw.get("platform") == "xianyu" else "xhs"
         resort = str(raw.get("resort") or "Vail").strip()
-        category = str(raw.get("category") or "每日雪况").strip()
-        cover_note = str(raw.get("coverNote") or "圣诞旺季别硬买\n！！！").strip()
+        raw_cat = str(raw.get("category") or "每日雪况").strip()
+        category = "政策与票务" if raw_cat == "酒店与套餐" else raw_cat
+        raw_prod = str(raw.get("product") or "B+C").strip()
+        product = "B+C" if raw_prod in {"A", "D", "A+D", "A+C+D"} else raw_prod
+        cover_note = str(raw.get("coverNote") or "旺季窗口价太狠\n千万别硬买！").strip()
         post_obj = {
             "id": f"{platform}-daily-{target_date}-{idx + 1}-{uuid.uuid4().hex[:6]}",
             "platform": platform,
@@ -1160,7 +1168,7 @@ async def auto_generate_daily_posts(
             "tier": str(raw.get("tier") or "P1").strip(),
             "resort": resort,
             "category": category,
-            "product": str(raw.get("product") or "C").strip(),
+            "product": product,
             "sourceBadge": f"🤖 每日实时雪况自动生成 ({res['modelUsed']})",
             "filename": f"{target_date}_{resort}_{category}_{title[:12]}",
             "fetchTime": str(target_intel.get("fetchTime") or datetime.now().strftime("%Y-%m-%d %H:%M")),
