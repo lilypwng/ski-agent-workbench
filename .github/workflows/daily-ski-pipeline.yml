@@ -1,14 +1,23 @@
-name: Daily Ski Intel & Auto Post Pipeline
+name: Daily Ski Intel & Ops Briefing Pipeline
 
 on:
   schedule:
     # 每天 14:00 UTC 自动运行（美西冬令时 06:00 / 夏令时 07:00，北京时间 22:00）
-    # 串联：1) 抓11家雪场实时雪况 -> 2) 检索生成《每日运营与获客简报》 -> 3) 生成合规帖子 -> 4) 自动截取官网票价合成红框封面
+    # 默认仅执行：1) 抓11家雪场实时雪况 -> 2) 检索生成《每日运营与获客简报》推送工作台
+    # 帖子由主理人在 Antigravity 中基于最新简报用高阶模型（Carbon / Neon）精撰直推并自动配红框封面
     - cron: "0 14 * * *"
   workflow_dispatch:
     inputs:
       force:
-        description: "强制重新生成今日简报与帖子（即使今日已生成过）"
+        description: "强制重新生成今日简报（即使今日已生成过）"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+      auto_post:
+        description: "是否额外调用云端 API 自动生成备用帖（默认 false，推荐在 Antigravity 精撰直推）"
         required: false
         default: "false"
         type: choice
@@ -39,13 +48,16 @@ jobs:
       - name: Install Playwright Chromium
         run: playwright install --with-deps chromium
 
-      - name: Run daily snow scrape, ops briefing, auto-post & red-box cover pipeline
+      - name: Run daily snow scrape & ops briefing pipeline
         env:
           WORKBENCH_URL: ${{ secrets.WORKBENCH_URL || 'https://ski-workbench.cloud.run' }}
           WORKBENCH_INGEST_TOKEN: ${{ secrets.WORKBENCH_INGEST_TOKEN }}
         run: |
-          EXTRA_ARGS=""
+          EXTRA_ARGS="--briefing-only"
+          if [ "${{ github.event.inputs.auto_post }}" = "true" ]; then
+            EXTRA_ARGS=""
+          fi
           if [ "${{ github.event.inputs.force }}" = "true" ]; then
-            EXTRA_ARGS="--force"
+            EXTRA_ARGS="$EXTRA_ARGS --force"
           fi
           python scripts/daily_auto_pipeline.py $EXTRA_ARGS

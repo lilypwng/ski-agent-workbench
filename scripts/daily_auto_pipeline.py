@@ -115,6 +115,11 @@ def main() -> int:
     parser.add_argument("--xhs-count", type=int, default=2, help="每日生成小红书帖子数量（1-4）")
     parser.add_argument("--xianyu-count", type=int, default=1, help="每日生成闲鱼文案数量（0-2）")
     parser.add_argument("--skip-covers", action="store_true", help="跳过官网票价自动截屏红框合成")
+    parser.add_argument(
+        "--briefing-only",
+        action="store_true",
+        help="仅抓取实时雪况并生成《每日运营与获客简报》，不在云端用 Flash 模型自动生稿（留给 Antigravity 高阶模型精撰直推）",
+    )
     args = parser.parse_args()
 
     api_base = args.api_base.strip().rstrip("/")
@@ -149,9 +154,22 @@ def main() -> int:
             )
             return 1
         if brief_resp.status_code >= 400:
-            logger.warning("生成运营简报返回 %d（继续执行自动生稿）: %s", brief_resp.status_code, brief_resp.text[:240])
+            logger.warning("生成运营简报返回 %d: %s", brief_resp.status_code, brief_resp.text[:240])
+            brief_data: dict[str, object] = {"error": brief_resp.text[:240]}
         else:
             logger.info("《每日运营与获客简报》已入库！")
+            brief_data = brief_resp.json()
+
+        if args.briefing_only:
+            out = {
+                "mode": "briefing_only",
+                "date": payload["date"],
+                "intelId": intel_item["id"],
+                "briefingId": (brief_data.get("briefing") or {}).get("id") if isinstance(brief_data, dict) else None,
+            }
+            logger.info("已按 --briefing-only 完成每日雪况与获客简报更新（帖子将由 Antigravity 模型精撰直推）。")
+            print(json.dumps(out, ensure_ascii=False, indent=2))
+            return 0
 
         # 4. Generate compliant Xiaohongshu + Xianyu posts grounded in snow intel + briefing
         logger.info("步骤 4/4：基于实时雪况 + 运营获客简报自动生成合规小红书 & 闲鱼帖子并上架...")

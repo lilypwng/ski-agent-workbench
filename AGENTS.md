@@ -23,6 +23,7 @@ description: 北美滑雪研究所项目全局记忆规则、目录规范与按�
 
 | 任务场景 | 调用 Skill | 路径 |
 | :--- | :--- | :--- |
+| 基于工作台《每日运营与获客简报》在 Antigravity 精撰高转化帖子、直推上架并自动配官网红框封面 | `antigravity-daily-post` | `.agent/skills/antigravity-daily-post/SKILL.md` |
 | 产品定义核对、价格折扣表述、违禁词与图片合规审核 | `product-compliance` | `.agent/skills/product-compliance/SKILL.md` |
 | 撰写小红书笔记、闲鱼商品文案、评论区回复、客服/履约话术 | `xhs-copywriter` | `.agent/skills/xhs-copywriter/SKILL.md` |
 | 抓取或整理北美雪场雪况、开放率、票价、Peak Dates 与政策异动 | `ski-intel-spec` | `.agent/skills/ski-intel-spec/SKILL.md` |
