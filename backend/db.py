@@ -29,6 +29,7 @@ from .seed_data import (
     SEED_ANCHORS,
     SEED_INTEL,
     SEED_POSTS,
+    SEED_PRODUCTS,
     SEED_SCRIPTS,
     SEED_SOP,
     SEED_VIRAL,
@@ -71,6 +72,9 @@ class BaseStore(Protocol):
     def list_anchors(self) -> list[dict[str, Any]]: ...
     def upsert_anchor(self, item: dict[str, Any]) -> dict[str, Any]: ...
     def delete_anchor(self, anchor_id: str) -> bool: ...
+    def list_products(self) -> list[dict[str, Any]]: ...
+    def upsert_product(self, item: dict[str, Any]) -> dict[str, Any]: ...
+    def delete_product(self, product_id: str) -> bool: ...
     def get_config(self) -> dict[str, Any]: ...
     def update_config(
         self,
@@ -188,6 +192,18 @@ class SQLiteStore:
                     created_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS products (
+                    id TEXT PRIMARY KEY,
+                    code TEXT NOT NULL,
+                    tag TEXT DEFAULT '',
+                    is_primary INTEGER DEFAULT 0,
+                    enabled INTEGER DEFAULT 1,
+                    sort_order INTEGER DEFAULT 0,
+                    internal TEXT NOT NULL,
+                    plain TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS app_config (
                     key TEXT PRIMARY KEY,
                     value_json TEXT NOT NULL,
@@ -195,6 +211,24 @@ class SQLiteStore:
                 );
                 """
             )
+            prod_count = conn.execute("SELECT COUNT(*) AS c FROM products").fetchone()["c"]
+            if prod_count == 0:
+                now_p = _utc_now()
+                for idx, pr in enumerate(SEED_PRODUCTS, start=1):
+                    conn.execute(
+                        "INSERT OR IGNORE INTO products (id, code, tag, is_primary, enabled, sort_order, internal, plain, updated_at) VALUES (?,?,?,?,?,?,?,?,?)",
+                        (
+                            pr.get("id") or f"prod-{idx}",
+                            pr["code"],
+                            pr.get("tag") or pr["code"].split("（")[0].strip(),
+                            1 if pr.get("isPrimary", idx == 1) else 0,
+                            1 if pr.get("enabled", True) else 0,
+                            int(pr.get("sortOrder", idx)),
+                            pr["internal"],
+                            pr["plain"],
+                            now_p,
+                        ),
+                    )
             seeded = conn.execute(
                 "SELECT value_json FROM app_config WHERE key='seeded_v1'"
             ).fetchone()
@@ -637,6 +671,80 @@ class SQLiteStore:
             conn.commit()
             return cur.rowcount > 0
 
+    def list_products(self) -> list[dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM products ORDER BY sort_order ASC, updated_at ASC"
+            ).fetchall()
+            return [
+                {
+                    "id": r["id"],
+                    "code": r["code"],
+                    "tag": r["tag"] or r["code"].split("（")[0].strip(),
+                    "isPrimary": bool(r["is_primary"]),
+                    "enabled": bool(r["enabled"]),
+                    "sortOrder": int(r["sort_order"] or 0),
+                    "internal": r["internal"],
+                    "plain": r["plain"],
+                }
+                for r in rows
+            ]
+
+    def upsert_product(self, item: dict[str, Any]) -> dict[str, Any]:
+        now = _utc_now()
+        pid = str(item.get("id") or "").strip() or f"prod-{uuid.uuid4().hex[:8]}"
+        code = str(item.get("code") or "").strip() or "未命名产品"
+        tag = str(item.get("tag") or "").strip() or code.split("（")[0].split("(")[0].strip()
+        is_primary = bool(item.get("isPrimary", False))
+        enabled = bool(item.get("enabled", True))
+        with self._lock, self._connect() as conn:
+            existing = conn.execute("SELECT sort_order FROM products WHERE id=?", (pid,)).fetchone()
+            default_order = existing["sort_order"] if existing else int(datetime.now().timestamp())
+            sort_order = int(item.get("sortOrder", default_order))
+            conn.execute(
+                """
+                INSERT INTO products (id, code, tag, is_primary, enabled, sort_order, internal, plain, updated_at)
+                VALUES (?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET
+                    code=excluded.code,
+                    tag=excluded.tag,
+                    is_primary=excluded.is_primary,
+                    enabled=excluded.enabled,
+                    sort_order=excluded.sort_order,
+                    internal=excluded.internal,
+                    plain=excluded.plain,
+                    updated_at=excluded.updated_at
+                """,
+                (
+                    pid,
+                    code,
+                    tag,
+                    1 if is_primary else 0,
+                    1 if enabled else 0,
+                    sort_order,
+                    str(item.get("internal") or "").strip(),
+                    str(item.get("plain") or "").strip(),
+                    now,
+                ),
+            )
+            conn.commit()
+        return {
+            "id": pid,
+            "code": code,
+            "tag": tag,
+            "isPrimary": is_primary,
+            "enabled": enabled,
+            "sortOrder": sort_order,
+            "internal": str(item.get("internal") or "").strip(),
+            "plain": str(item.get("plain") or "").strip(),
+        }
+
+    def delete_product(self, product_id: str) -> bool:
+        with self._lock, self._connect() as conn:
+            cur = conn.execute("DELETE FROM products WHERE id=?", (product_id,))
+            conn.commit()
+            return cur.rowcount > 0
+
     def get_config(self) -> dict[str, Any]:
         with self._lock, self._connect() as conn:
             row = conn.execute(
@@ -1012,6 +1120,57 @@ class SupabaseStore:
 
     def delete_anchor(self, anchor_id: str) -> bool:
         return bool(self._req("DELETE", f"/anchors?id=eq.{anchor_id}"))
+
+    def list_products(self) -> list[dict[str, Any]]:
+        rows = self._req("GET", "/app_config?key=eq.products_catalog")
+        val = (rows[0].get("value_json") if rows else None)
+        if isinstance(val, list) and val:
+            return val
+        return [dict(p) for p in SEED_PRODUCTS]
+
+    def upsert_product(self, item: dict[str, Any]) -> dict[str, Any]:
+        items = self.list_products()
+        pid = str(item.get("id") or "").strip() or f"prod-{uuid.uuid4().hex[:8]}"
+        code = str(item.get("code") or "").strip() or "未命名产品"
+        tag = str(item.get("tag") or "").strip() or code.split("（")[0].split("(")[0].strip()
+        saved = {
+            "id": pid,
+            "code": code,
+            "tag": tag,
+            "isPrimary": bool(item.get("isPrimary", False)),
+            "enabled": bool(item.get("enabled", True)),
+            "sortOrder": int(item.get("sortOrder", len(items) + 1)),
+            "internal": str(item.get("internal") or "").strip(),
+            "plain": str(item.get("plain") or "").strip(),
+        }
+        replaced = False
+        for i, x in enumerate(items):
+            if x.get("id") == pid:
+                items[i] = saved
+                replaced = True
+                break
+        if not replaced:
+            items.append(saved)
+        self._req(
+            "POST",
+            "/app_config?on_conflict=key",
+            headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+            json={"key": "products_catalog", "value_json": items, "updated_at": _utc_now()},
+        )
+        return saved
+
+    def delete_product(self, product_id: str) -> bool:
+        items = self.list_products()
+        new_items = [x for x in items if x.get("id") != product_id]
+        if len(new_items) == len(items):
+            return False
+        self._req(
+            "POST",
+            "/app_config?on_conflict=key",
+            headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+            json={"key": "products_catalog", "value_json": new_items, "updated_at": _utc_now()},
+        )
+        return True
 
     def get_config(self) -> dict[str, Any]:
         rows = self._req("GET", "/app_config?key=eq.prompt_kernel")

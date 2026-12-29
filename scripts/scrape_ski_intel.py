@@ -133,22 +133,48 @@ def _scrape_single_resort(context: Any, resort: dict[str, str]) -> dict[str, Any
                     record["snow"]["conditions"] = _val_or_missing(sr.get("OverallSnowConditions"))
                     record["snow"]["resort_updated"] = _val_or_missing(sr.get("LastUpdatedText"))
 
-                fc = (snow_data or {}).get("forecasts")
-                if isinstance(fc, list) and fc:
+                fc_raw = (snow_data or {}).get("forecasts")
+                fc_list: list[Any] = []
+                if isinstance(fc_raw, list):
+                    for entry in fc_raw:
+                        if isinstance(entry, dict) and isinstance(entry.get("ForecastData"), list):
+                            fc_list.extend(entry["ForecastData"])
+                        elif isinstance(entry, dict):
+                            fc_list.append(entry)
+                elif isinstance(fc_raw, dict) and isinstance(fc_raw.get("ForecastData"), list):
+                    fc_list = fc_raw["ForecastData"]
+
+                if fc_list:
                     days = []
-                    for d in fc[:5]:
+                    for d in fc_list[:5]:
                         if not isinstance(d, dict):
                             continue
-                        dt = d.get("Date") or d.get("Day") or ""
-                        cond = d.get("WeatherDescription") or d.get("Description") or d.get("Conditions") or ""
-                        hi = d.get("HighTempF") or d.get("High") or ""
-                        lo = d.get("LowTempF") or d.get("Low") or ""
-                        snow_in = d.get("SnowFallInches") or d.get("Snowfall") or ""
+                        raw_dt = str(d.get("Date") or d.get("Day") or "").strip()
+                        dt = raw_dt[:10] if "T" in raw_dt else raw_dt
+                        cond = str(
+                            d.get("WeatherShortDescription")
+                            or d.get("WeatherDescription")
+                            or d.get("Description")
+                            or d.get("Conditions")
+                            or ""
+                        ).strip()
+                        hi = str(d.get("HighTempImperial") or d.get("HighTempF") or d.get("High") or "").strip()
+                        lo = str(d.get("LowTempImperial") or d.get("LowTempF") or d.get("Low") or "").strip()
+                        snow_in = str(
+                            d.get("SnowFallDay")
+                            or d.get("NewSnowImperial")
+                            or d.get("SnowFallInches")
+                            or d.get("Snowfall")
+                            or ""
+                        ).strip()
+                        # Never emit a bare timestamp when weather/temp/snow details are all absent
+                        if not (cond or hi or lo or (snow_in and snow_in not in {"0", "0.0"})):
+                            continue
                         seg = f"{dt}: {cond}".strip(": ")
                         if hi or lo:
                             seg += f" ({lo}~{hi}°F)"
-                        if snow_in:
-                            seg += f" [雪:{snow_in}]"
+                        if snow_in and snow_in not in {"0", "0.0"}:
+                            seg += f" [预计雪:{snow_in}in]"
                         if seg.strip():
                             days.append(seg)
                     if days:
@@ -171,6 +197,8 @@ def _scrape_single_resort(context: Any, resort: dict[str, str]) -> dict[str, Any
                         if (!feed) return null;
                         const lifts = Array.isArray(feed.Lifts) ? feed.Lifts : [];
                         const liftsOpen = lifts.filter(l => /open/i.test(l.Status || '')).length;
+                        const liftsScheduled = lifts.filter(l => /scheduled/i.test(l.Status || '')).length;
+                        const liftsHold = lifts.filter(l => /hold|wind/i.test(l.Status || '')).length;
                         const areas = Array.isArray(feed.GroomingAreas) ? feed.GroomingAreas : [];
                         let trails = [];
                         areas.forEach(a => { if (Array.isArray(a.Trails)) trails = trails.concat(a.Trails); });
@@ -179,6 +207,8 @@ def _scrape_single_resort(context: Any, resort: dict[str, str]) -> dict[str, Any
                         const parksOpen = parks.filter(p => p.IsOpen === true || /open/i.test(p.Status || '')).length;
                         return {
                             liftsOpen,
+                            liftsScheduled,
+                            liftsHold,
                             liftsTotal: lifts.length,
                             trailsOpen,
                             trailsTotal: trails.length,
@@ -190,6 +220,8 @@ def _scrape_single_resort(context: Any, resort: dict[str, str]) -> dict[str, Any
                 if isinstance(t_data, dict):
                     lt = t_data.get("liftsTotal") or 0
                     lo = t_data.get("liftsOpen") or 0
+                    ls = t_data.get("liftsScheduled") or 0
+                    lh = t_data.get("liftsHold") or 0
                     tt = t_data.get("trailsTotal") or 0
                     to = t_data.get("trailsOpen") or 0
                     pt = t_data.get("parksTotal") or 0
@@ -197,7 +229,12 @@ def _scrape_single_resort(context: Any, resort: dict[str, str]) -> dict[str, Any
                     if lt > 0:
                         record["operations"]["lifts_open"] = str(lo)
                         record["operations"]["lifts_total"] = str(lt)
-                        record["operations"]["lifts_pct"] = f"{round(lo * 100 / lt)}%"
+                        if lo == 0 and ls > 0:
+                            record["operations"]["lifts_pct"] = f"开山前待开启(预计{ls}/{lt})"
+                        elif lh > 0:
+                            record["operations"]["lifts_pct"] = f"{round(lo * 100 / lt)}%(风停暂缓{lh}条)"
+                        else:
+                            record["operations"]["lifts_pct"] = f"{round(lo * 100 / lt)}%"
                     if tt > 0:
                         record["operations"]["trails_open"] = str(to)
                         record["operations"]["trails_total"] = str(tt)

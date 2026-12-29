@@ -75,6 +75,9 @@ def cmd_fetch_briefing(args: argparse.Namespace) -> int:
         resp.raise_for_status()
         intel_list: list[dict[str, Any]] = resp.json()
 
+        p_resp = client.get(f"{api_base}/api/products", headers=headers)
+        products_list: list[dict[str, Any]] = p_resp.json() if p_resp.status_code == 200 else []
+
     latest_briefing = next(
         (x for x in intel_list if str(x.get("id", "")).startswith("briefing-")),
         None,
@@ -87,7 +90,11 @@ def cmd_fetch_briefing(args: argparse.Namespace) -> int:
     if args.json:
         print(
             json.dumps(
-                {"latestBriefing": latest_briefing, "latestSnowIntel": latest_snow},
+                {
+                    "products": products_list,
+                    "latestBriefing": latest_briefing,
+                    "latestSnowIntel": latest_snow,
+                },
                 ensure_ascii=False,
                 indent=2,
             )
@@ -95,6 +102,15 @@ def cmd_fetch_briefing(args: argparse.Namespace) -> int:
         return 0
 
     print(f"🌐 工作台地址: {api_base}")
+    if products_list:
+        print("\n" + "=" * 72)
+        print(f"📦 最新云端在售产品库（共 {len(products_list)} 项｜写帖必须严格按此最新产品与取卡流程执行）")
+        print("=" * 72)
+        for pr in products_list:
+            status = "🟢在售" if pr.get("enabled", True) else "⏸️已暂停(禁推)"
+            role = "🔥主力" if pr.get("isPrimary") else "补充"
+            print(f"- [{status}·{role}] 内部代号 {pr.get('code')}: {pr.get('internal')}")
+            print(f"  对外口径: {pr.get('plain')}")
     if latest_snow:
         print("\n" + "=" * 72)
         print(f"❄️ 最新官网实采雪况 | ID: {latest_snow.get('id')} | 日期: {latest_snow.get('date')} | {latest_snow.get('fetchTime')}")
@@ -150,14 +166,16 @@ def cmd_publish(args: argparse.Namespace) -> int:
     today_str = args.date or datetime.now().strftime("%Y-%m-%d")
     cover_notes_by_idx: dict[int, tuple[str, str]] = {}
     batch_payload_items: list[dict[str, Any]] = []
+    model_label = (args.model_name or "Gemini Carbon").strip()
+    badge_text = args.badge or f"✨ 生成模型：{model_label}"
     for idx, item in enumerate(posts):
         entry = dict(item)
         entry.setdefault("date", today_str)
         entry.setdefault("pass", "Epic Pass")
         entry.setdefault("tier", "P1")
         entry.setdefault("product", "B+C")
-        entry.setdefault("sourceBadge", args.badge)
-        entry.setdefault("fetchTime", f"{datetime.now().strftime('%Y-%m-%d %H:%M')} Antigravity 精撰直推")
+        entry.setdefault("sourceBadge", badge_text)
+        entry.setdefault("fetchTime", f"{datetime.now().strftime('%Y-%m-%d %H:%M')} · {model_label} 精撰直推")
         cover_note = str(entry.pop("coverNote", "") or "").strip()
         if entry.get("platform", "xhs") == "xhs":
             cover_notes_by_idx[idx] = (
@@ -177,7 +195,7 @@ def cmd_publish(args: argparse.Namespace) -> int:
                 if (
                     p.get("date") in target_dates
                     and not p.get("claimedBy")
-                    and ("每日实时雪况自动生成" in badge or "flash" in badge.lower())
+                    and ("每日实时雪况自动生成" in badge or "云端自动" in badge or "flash" in badge.lower())
                 ):
                     del_r = client.delete(f"{api_base}/api/posts/{p['id']}", headers=headers)
                     if del_r.status_code < 400:
@@ -273,7 +291,8 @@ def main() -> int:
     p_pub.add_argument("--file", required=True, help="待推送的帖子 JSON 文件路径（如 data/drafts/2026-12-28_antigravity.json）")
     p_pub.add_argument("--date", default="", help="指定帖子日期 YYYY-MM-DD（默认使用 JSON 内 date 或当天日期）")
     p_pub.add_argument("--ticket-date", default="", help="官网票价截图目标滑行日期 YYYY-MM-DD（默认 4 天后高峰/周末日期）")
-    p_pub.add_argument("--badge", default="✨ Antigravity 精撰直推", help="工作台卡片来源徽标")
+    p_pub.add_argument("--model-name", default="Gemini Carbon", help="明确标注本次生成内容的模型名称（如 Gemini Carbon / Gemini Neon）")
+    p_pub.add_argument("--badge", default="", help="自定义工作台卡片来源徽标（留空则自动按 --model-name 生成「✨ 生成模型：<模型名>」）")
     p_pub.add_argument("--replace-flash-today", action="store_true", help="自动清理同日未认领的 Flash 自动生成草稿")
     p_pub.add_argument("--skip-covers", action="store_true", help="跳过小红书官网红框封面自动抓取")
 

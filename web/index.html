@@ -571,18 +571,28 @@
 
     <!-- ==================== TAB 4: 产品库与合规红线 ==================== -->
     <section id="view-products" class="hidden space-y-5">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3">
-        <div>
-          <h2 class="text-base sm:text-lg font-bold text-slate-900">📦 纯雪票产品库（合作渠道主力 + 少量亲友票）：内部编号 vs 对外客户大白话翻译</h2>
-          <p class="text-xs text-slate-500 mt-0.5">铁律：已全面停止酒店/酒票套餐业务；左侧编号仅供团队内部管理和筛选使用，<b>对外小红书/闲鱼正文及客户沟通中严禁出现 B/C/B+C 或“内部渠道”“官方合作”字样</b>，必须使用右侧客户秒懂的大白话。</p>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">📦 在售产品库（云端实时编辑 · 动态驱动生稿）：内部编号 vs 对外大白话口径</h2>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-emerald-50 text-emerald-700 border border-emerald-200">修改后自动接入 AI 生稿与每日简报</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">铁律：左侧编号仅供团队内部管理筛选使用，<b>对外小红书/闲鱼正文及客户沟通中严禁出现内部编号或“房态”字样</b>。主理人随时可在此新增、修改、暂停或删除产品，生成新帖子时会自动按当前「🟢 在售」产品的最新规则与取票流程生成。</p>
+          </div>
+          <button onclick="openProductModal()" class="admin-only shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>新增产品</span>
+          </button>
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs sm:text-sm">
             <thead>
               <tr class="border-b border-slate-200 bg-slate-50 text-slate-600">
-                <th class="py-2.5 px-3 font-semibold rounded-tl-xl w-36 whitespace-nowrap">内部编号</th>
-                <th class="py-2.5 px-3 font-semibold">内部产品说明与硬条件</th>
-                <th class="py-2.5 px-3 font-semibold rounded-tr-xl bg-emerald-50/70 text-emerald-900">对外必须说的客户大白话翻译</th>
+                <th class="py-2.5 px-3 font-semibold rounded-tl-xl w-44 whitespace-nowrap">内部编号 / 状态</th>
+                <th class="py-2.5 px-3 font-semibold">内部产品说明与取卡硬条件（喂给 AI 的事实规则）</th>
+                <th class="py-2.5 px-3 font-semibold bg-emerald-50/70 text-emerald-900">对外客户大白话与文案口径（严禁含编号/房态）</th>
+                <th class="admin-only py-2.5 px-3 font-semibold rounded-tr-xl w-40 text-right whitespace-nowrap">管理与写帖</th>
               </tr>
             </thead>
             <tbody id="products-table-body" class="divide-y divide-slate-100"></tbody>
@@ -946,6 +956,63 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL: ADD / EDIT PRODUCT ==================== -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-xl p-5 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 id="product-modal-title" class="font-bold text-slate-900 text-base">📦 新增 / 编辑在售产品</h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">保存后全员实时同步，工作台 AI 仿写、自动简报与 Antigravity 生稿会立即按最新产品内容执行</p>
+        </div>
+        <button onclick="closeModal('product-modal')" class="p-1 text-slate-400 hover:bg-slate-100 rounded-lg"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <form onsubmit="saveProduct(event)" class="space-y-3.5 text-xs sm:text-sm">
+        <input type="hidden" id="prd-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">内部编号 / 产品名称 *</label>
+            <input id="prd-code" type="text" required placeholder="如：B（主力） 或 Ikon特惠票" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">内部筛选短标签</label>
+            <input id="prd-tag" type="text" placeholder="如：B / C / Ikon（留空自动提取）" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">显示排序（越小越靠前）</label>
+            <input id="prd-order" type="number" value="1" min="1" max="99" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer font-semibold text-slate-800">
+            <input id="prd-enabled" type="checkbox" checked class="rounded accent-emerald-600 w-4 h-4" />
+            <span>🟢 在售启用（参与帖子与简报生成；取消勾选即暂停下架）</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer font-semibold text-amber-800">
+            <input id="prd-primary" type="checkbox" class="rounded accent-amber-600 w-4 h-4" />
+            <span>🔥 设为主力主推产品</span>
+          </label>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">内部产品说明、出票方式与取卡硬条件 *（给团队和 AI 看的准确业务事实）</label>
+          <textarea id="prd-internal" rows="3" required placeholder="写清该产品的出票渠道、官方邮件/自助机二维码取卡流程、提前几天预订、限制条件等..." class="w-full p-3 border border-slate-200 rounded-xl text-xs leading-relaxed"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-emerald-800 mb-1">对外客户大白话翻译与文案口径 *（严禁含 B/C 等内部代号或“房态”违禁词）</label>
+          <textarea id="prd-plain" rows="3" required oninput="checkProductPlainLive()" placeholder="写清对外小红书/闲鱼和客户咨询时怎么用自然人话介绍这款产品..." class="w-full p-3 border border-emerald-200 bg-emerald-50/20 rounded-xl text-xs leading-relaxed"></textarea>
+          <div id="prd-plain-check" class="hidden mt-1.5 text-[11px] px-2.5 py-1.5 rounded-lg"></div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('product-modal')" class="px-4 py-2 text-xs font-medium text-slate-600 bg-slate-100 rounded-xl">取消</button>
+          <button type="submit" class="px-5 py-2 text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 rounded-xl">💾 保存产品并同步云端</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== MODAL: NATIVE RED-BOX COVER MAKER ==================== -->
   <div id="cover-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
     <div class="bg-white w-full max-w-5xl rounded-2xl shadow-2xl max-h-[94vh] flex flex-col overflow-hidden">
@@ -1048,17 +1115,23 @@
     // =========================================================================
     const LEAK_PATTERNS = [/\bA\+D\b/i, /\bB\+C\b/i, /\bA\+C\b/i, /产品\s?[ABCD]/i, /内部渠道/, /[ABCD]\s?渠道/];
     const RISK_WORDS = ['私我', '私信我', '加V', '加v', 'VX', 'vx', '微信', '威信', '卖票', '转账', '代购'];
-    const AD_BANNED_WORDS = ['保证有房', '官方授权', '官方合作', '最低价', '全网第一', '老铁们', '老炮儿', '真香', '心态崩了', 'Logo', 'LOGO', '雪场酒店', '酒票打包', '酒店打包', '酒店套餐', '单订酒店'];
-    const REQUIRED_DISCLAIMER = '具体以实时报价和房态为准';
+    const AD_BANNED_WORDS = ['房态', '保证有房', '官方授权', '官方合作', '最低价', '全网第一', '老铁们', '老炮儿', '真香', '心态崩了', 'Logo', 'LOGO', '雪场酒店', '酒票打包', '酒店打包', '酒店套餐', '单订酒店'];
+    const REQUIRED_DISCLAIMER = '具体以实时报价和余位为准';
+    const XHS_TITLE_MAX_LEN = 20;
+    const DISCOUNT_CLAIM_RX = /(低至\s*[56五六]\s*折|[56五六]\s*折左右|[56五六]\s*折起)/;
 
-    function inspectText(text = '') {
+    function inspectText(text = '', title = '', platform = '') {
       const leaks = [];
       LEAK_PATTERNS.forEach(rx => { const m = text.match(rx); if (m) leaks.push(m[0]); });
       const risks = RISK_WORDS.filter(w => text.includes(w));
       const adBanned = AD_BANNED_WORDS.filter(w => text.includes(w));
-      const hasDisclaimer = text.includes(REQUIRED_DISCLAIMER);
-      const ok = leaks.length === 0 && risks.length === 0 && adBanned.length === 0 && hasDisclaimer;
-      return { ok, leaks, risks, adBanned, hasDisclaimer };
+      const needsDisclaimer = (platform === 'xianyu') || DISCOUNT_CLAIM_RX.test(text);
+      const hasDisclaimer = text.includes(REQUIRED_DISCLAIMER) || text.includes('具体以实时报价为准') || !needsDisclaimer;
+      const cleanTitle = String(title || '').trim();
+      const titleLen = Array.from(cleanTitle).length;
+      const titleTooLong = platform === 'xhs' && cleanTitle.length > 0 && titleLen > XHS_TITLE_MAX_LEN;
+      const ok = leaks.length === 0 && risks.length === 0 && adBanned.length === 0 && hasDisclaimer && !titleTooLong;
+      return { ok, leaks, risks, adBanned, hasDisclaimer, needsDisclaimer, titleLen, titleTooLong };
     }
 
     // =========================================================================
@@ -1227,6 +1300,7 @@
         else if (entity === 'virals') state.virals = await api('/api/virals');
         else if (entity === 'scripts') state.scripts = await api('/api/scripts');
         else if (entity === 'sop') state.sopModules = await api('/api/sop');
+        else if (entity === 'products') state.products = await api('/api/products');
         else if (entity === 'anchors' && state.isAdmin) state.anchors = await api('/api/anchors');
         else if (entity === 'config' && state.isAdmin) {
           const cfg = await api('/api/config');
@@ -1324,6 +1398,10 @@
           await api(`/api/intel/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
           state.intel = state.intel.filter(x => x.id !== target.id);
           showToast('🗑️ 情报记录已删除');
+        } else if (target.type === 'product') {
+          await api(`/api/products/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+          state.products = state.products.filter(x => x.id !== target.id);
+          showToast('🗑️ 产品已从数据库删除');
         }
         renderAll();
       } catch (err) {
@@ -1479,10 +1557,34 @@
       }
     };
 
+    function syncProductSelectors() {
+      const activeProds = (state.products || []).filter(p => p.enabled !== false);
+      const impSel = document.getElementById('imp-prod');
+      if (impSel && activeProds.length) {
+        const prevVal = impSel.value;
+        const opts = activeProds.map(p => {
+          const tag = p.tag || String(p.code || '').split('（')[0].trim() || 'P';
+          const role = p.isPrimary ? '🔥主力' : '补充';
+          const val = `${tag}|${p.plain || p.internal}`;
+          return `<option value="${esc(val)}">[${role}] ${esc(p.code)} — ${esc((p.plain || '').slice(0, 34))}</option>`;
+        });
+        if (activeProds.length >= 2) {
+          const combinedTag = activeProds.map(p => p.tag || String(p.code || '').split('（')[0].trim()).join('+');
+          const combinedPlain = activeProds.map(p => `${p.isPrimary ? '主力' : '补充'}：${p.plain}`).join('；');
+          opts.push(`<option value="${esc(combinedTag + '|' + combinedPlain)}">✨ 全部在售产品组合（主次搭配）</option>`);
+        }
+        impSel.innerHTML = opts.join('');
+        if (prevVal && Array.from(impSel.options).some(o => o.value === prevVal)) {
+          impSel.value = prevVal;
+        }
+      }
+    }
+
     function renderAll() {
       document.getElementById('agent-name-display').textContent = state.agentName;
       document.getElementById('badge-xhs').textContent = state.posts.filter(p => p.platform === 'xhs' && !p.claimedBy).length;
       document.getElementById('badge-xianyu').textContent = state.posts.filter(p => p.platform === 'xianyu' && !p.claimedBy).length;
+      syncProductSelectors();
 
       if (state.activeTab === 'xhs') renderXhs();
       if (state.activeTab === 'xianyu') renderXianyu();
@@ -1735,15 +1837,17 @@
     window.checkPostCompliance = (id) => {
       const p = state.posts.find(x => x.id === id);
       if (!p) return;
-      const res = inspectText(`${p.title}\n${p.body}`);
+      const res = inspectText(`${p.title}\n${p.body}`, p.title, p.platform);
       const box = document.getElementById(`comp-res-${id}`);
       box.classList.remove('hidden');
       if (res.ok) {
         box.className = 'text-xs px-3 py-2 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200';
-        box.innerHTML = '✅ <b>合规通过</b>：无内部代号泄密、无风控禁词，且已包含「具体以实时报价和房态为准」。';
+        const titleHint = p.platform === 'xhs' ? `（标题 ${res.titleLen}/20 字）` : '';
+        box.innerHTML = `✅ <b>合规通过</b>${titleHint}：无内部代号泄密、无风控禁词、去营销感达标。`;
       } else {
         box.className = 'text-xs px-3 py-2 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 space-y-1';
         const errs = [];
+        if (res.titleTooLong) errs.push(`⚠️ 小红书标题超长：<b>当前 ${res.titleLen} 字（上限 20 字）</b>`);
         if (res.leaks.length) errs.push(`⚠️ 内部代号泄密：<b>${res.leaks.join('、')}</b>`);
         if (res.risks.length) errs.push(`⚠️ 平台风控词：<b>${res.risks.join('、')}</b>`);
         if (res.adBanned.length) errs.push(`⚠️ 禁词/土味词：<b>${res.adBanned.join('、')}</b>`);
@@ -1893,7 +1997,7 @@
 
 现在我这边手里季卡附带的亲友票名额剩得不多了，主要通过合作旅行社以及雪场特惠雪票通道帮大家查价订票，再叠加手里少量剩余的官方亲友折扣票余量，正规实名出票能做到低至 5 折，绝非容易被抓包封卡的租卡/拼卡！而且合作渠道不受个人季卡名额限制，多人组局、旺季或连滑多天都能一次对齐。
 
-动态票价越临近出行越贵，具体以实时报价和房态为准。有计划去 Vail / Tahoe / Whistler / Park City 的雪友，评论区留【雪场 + 滑雪日期 + 天数/人数】，我按顺序帮你查实时渠道参考价🙌
+动态票价越临近出行越贵，具体以实时报价和余位为准。有计划去 Vail / Tahoe / Whistler / Park City 的雪友，评论区留【雪场 + 滑雪日期 + 天数/人数】，我按顺序帮你查实时渠道参考价🙌
 
 #Vail滑雪 #北美滑雪 #留学生滑雪`;
       showToast('已填入纯雪票示范成稿，点击下方即可测试零改写解析');
@@ -2021,7 +2125,7 @@
           resort: it.resort,
           category: it.category,
           product: it.product,
-          sourceBadge: '⚡ 零改写直通',
+          sourceBadge: '⚡ 生成模型：Gemini Carbon / Neon (零改写直通)',
           filename: `${today}_${it.resort}_${it.category}_${title.slice(0, 12)}`,
           fetchTime: 'Neon/Carbon 零改写直通',
           validity: it.platform === 'xianyu' ? '7天' : '48小时',
@@ -2253,7 +2357,7 @@
         batch.push({
           id: `xhs-${Date.now()}`, platform: 'xhs', date: today, pass: 'Epic Pass', tier: 'P1',
           resort: d.resort, category: d.cat, product: d.prodCode,
-          sourceBadge: `✨ AI仿写 (${d.modelUsed || 'Gemini'})`,
+          sourceBadge: `✨ 生成模型：${d.modelUsed || 'Gemini'}`,
           filename: `${today}_${d.resort}_${d.cat}_${title.slice(0, 12)}`,
           fetchTime: state.importerChannel === 1 ? '22:00 情报生成' : '05:00 简报生成',
           validity: '48小时',
@@ -2268,7 +2372,7 @@
         batch.push({
           id: `xy-${Date.now() + 1}`, platform: 'xianyu', date: today, pass: 'Epic Pass', tier: 'P1',
           resort: d.resort, category: d.cat, product: d.prodCode,
-          sourceBadge: `✨ AI仿写 (${d.modelUsed || 'Gemini'})`,
+          sourceBadge: `✨ 生成模型：${d.modelUsed || 'Gemini'}`,
           filename: `${today}_${d.resort}_闲鱼_${title.slice(0, 10)}`,
           fetchTime: '定时任务生成', validity: '7天',
           coverSuggestion: document.getElementById('qa-xy-cover').value.trim(),
@@ -2300,7 +2404,7 @@
             product: "B+C",
             title: "Park City 48小时暴雪30cm！本周刷道太舒服了❄️",
             coverSuggestion: "Park City 官网最新票价截图 + 红框圈出窗口原价（零 Logo）",
-            body: "刚刷到 Park City 最新官方雪况，近 48 小时狂下 30cm（12 in），雪底已经到 79cm，未来三天预报大晴天，简直不要太爽！\n\n如果这周准备冲粉雪但没买季卡，别去窗口原价硬买单日票。现在我们主要通过合作旅行社及雪场特惠雪票通道帮大家查价订票，再叠加手里少量剩余的官方 Epic Friend Ticket 亲友折扣票余量，正规实名出票能做到低至 5 折，非租卡非拼卡。\n\n具体以实时报价和房态为准。准备这周去的雪友评论区留【Park City + 日期 + 天数/人数】，顺手帮你核一下实时报价🙌\n\n#ParkCity滑雪 #北美滑雪 #粉雪"
+            body: "刚刷到 Park City 最新官方雪况，近 48 小时狂下 30cm（12 in），雪底已经到 79cm，未来三天预报大晴天，简直不要太爽！\n\n如果这周准备冲粉雪但没买季卡，别去窗口原价硬买单日票。现在我们主要通过合作旅行社及雪场特惠雪票通道帮大家查价订票，再叠加手里少量剩余的官方 Epic Friend Ticket 亲友折扣票余量，正规实名出票能做到低至 5 折，非租卡非拼卡。\n\n具体以实时报价和余位为准。准备这周去的雪友评论区留【Park City + 日期 + 天数/人数】，顺手帮你核一下实时报价🙌\n\n#ParkCity滑雪 #北美滑雪 #粉雪"
           }
         ]
       };
@@ -2390,17 +2494,148 @@
     }
 
     // =========================================================================
-    // 7. TAB 4: PRODUCTS TABLE & LIVE LEAK/COMPLIANCE CHECKER
+    // 7. TAB 4: PRODUCTS TABLE (CRUD + AI GENERATION LINK) & COMPLIANCE CHECKER
     // =========================================================================
     function renderProductsTab() {
-      document.getElementById('products-table-body').innerHTML = state.products.map(pr => `
-        <tr class="hover:bg-slate-50/50">
-          <td class="py-3 px-3 align-top whitespace-nowrap"><span class="inline-block px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-xs">产品 ${esc(pr.code)}</span></td>
-          <td class="py-3 px-3 text-slate-600 align-top leading-relaxed">${esc(pr.internal)}</td>
-          <td class="py-3 px-3 text-emerald-900 bg-emerald-50/30 font-medium align-top leading-relaxed">${esc(pr.plain)}</td>
+      const list = state.products || [];
+      if (!list.length) {
+        document.getElementById('products-table-body').innerHTML = `<tr><td colspan="4" class="py-8 text-center text-xs text-slate-400">暂无在售产品，主理人可点击右上角「+ 新增产品」添加</td></tr>`;
+        return;
+      }
+      document.getElementById('products-table-body').innerHTML = list.map(pr => {
+        const isEnabled = pr.enabled !== false;
+        const pid = pr.id || pr.code;
+        return `
+        <tr class="hover:bg-slate-50/60 ${isEnabled ? '' : 'opacity-60 bg-slate-50'}">
+          <td class="py-3.5 px-3 align-top space-y-1.5 whitespace-nowrap">
+            <div><span class="inline-block px-2.5 py-1 rounded-lg bg-slate-900 text-white font-bold text-xs">产品 ${esc(pr.code)}</span></div>
+            <div class="flex flex-wrap items-center gap-1">
+              ${isEnabled
+                ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold">🟢 在售启用</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">⏸️ 已暂停</span>`
+              }
+              ${pr.isPrimary ? `<span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold">🔥 主推</span>` : ''}
+            </div>
+          </td>
+          <td class="py-3.5 px-3 text-slate-700 align-top leading-relaxed whitespace-pre-line">${esc(pr.internal)}</td>
+          <td class="py-3.5 px-3 text-emerald-900 bg-emerald-50/30 font-medium align-top leading-relaxed whitespace-pre-line">${esc(pr.plain)}</td>
+          <td class="admin-only py-3.5 px-3 align-top text-right whitespace-nowrap">
+            <div class="inline-flex flex-col items-end gap-1.5">
+              ${isEnabled ? `
+                <button onclick="useProductToGenerate('${esc(pid)}')" class="px-2.5 py-1 rounded-lg bg-alpine-600 hover:bg-alpine-700 text-white text-[11px] font-semibold shadow-2xs transition">✨ 按此产品写帖</button>
+              ` : ''}
+              <div class="flex items-center gap-1">
+                <button onclick="toggleProductEnabled('${esc(pid)}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium transition">${isEnabled ? '暂停' : '启用'}</button>
+                <button onclick="openProductModal('${esc(pid)}')" class="px-2 py-1 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-[11px] font-medium transition">✏️ 编辑</button>
+                <button onclick="requestDelete('product', '${esc(pid)}', '产品 ${esc(pr.code)}')" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-[11px] font-medium transition">🗑️</button>
+              </div>
+            </div>
+          </td>
         </tr>
-      `).join('');
+      `;
+      }).join('');
+      lucide.createIcons();
     }
+
+    window.checkProductPlainLive = () => {
+      const txt = document.getElementById('prd-plain')?.value || '';
+      const box = document.getElementById('prd-plain-check');
+      if (!box) return;
+      if (!txt.trim()) { box.classList.add('hidden'); return; }
+      const r = inspectText(txt, '', 'xhs');
+      const errs = [...r.leaks, ...r.risks, ...r.adBanned];
+      box.classList.remove('hidden');
+      if (!errs.length) {
+        box.className = 'mt-1.5 text-[11px] px-2.5 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200';
+        box.textContent = '✅ 对外大白话合规通过（无内部代号泄密、无“房态”等违禁词）';
+      } else {
+        box.className = 'mt-1.5 text-[11px] px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 font-semibold';
+        box.textContent = `⚠️ 检测到禁用词/代号：${errs.join('、')}（请修改为客户大白话）`;
+      }
+    };
+
+    window.openProductModal = (id = null) => {
+      const p = id ? (state.products || []).find(x => (x.id || x.code) === id) : null;
+      document.getElementById('product-modal-title').textContent = p ? `✏️ 编辑产品：${p.code}` : '📦 新增在售产品';
+      document.getElementById('prd-id').value = p ? (p.id || '') : '';
+      document.getElementById('prd-code').value = p ? (p.code || '') : '';
+      document.getElementById('prd-tag').value = p ? (p.tag || '') : '';
+      document.getElementById('prd-order').value = p ? (p.sortOrder || 1) : ((state.products || []).length + 1);
+      document.getElementById('prd-enabled').checked = p ? (p.enabled !== false) : true;
+      document.getElementById('prd-primary').checked = p ? !!p.isPrimary : false;
+      document.getElementById('prd-internal').value = p ? (p.internal || '') : '';
+      document.getElementById('prd-plain').value = p ? (p.plain || '') : '';
+      document.getElementById('prd-plain-check').classList.add('hidden');
+      document.getElementById('product-modal').classList.remove('hidden');
+      lucide.createIcons();
+    };
+
+    window.saveProduct = async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('prd-id').value.trim();
+      const code = document.getElementById('prd-code').value.trim();
+      const tag = document.getElementById('prd-tag').value.trim() || code.split('（')[0].split('(')[0].trim();
+      const payload = {
+        id: id || undefined,
+        code,
+        tag,
+        sortOrder: parseInt(document.getElementById('prd-order').value || '1', 10) || 1,
+        enabled: document.getElementById('prd-enabled').checked,
+        isPrimary: document.getElementById('prd-primary').checked,
+        internal: document.getElementById('prd-internal').value.trim(),
+        plain: document.getElementById('prd-plain').value.trim()
+      };
+      try {
+        const saved = id
+          ? await api(`/api/products/${encodeURIComponent(id)}`, { method: 'PUT', body: JSON.stringify(payload) })
+          : await api('/api/products', { method: 'POST', body: JSON.stringify(payload) });
+        const idx = state.products.findIndex(x => (x.id || x.code) === (id || saved.id));
+        if (idx >= 0) state.products[idx] = saved; else state.products.push(saved);
+        state.products.sort((a, b) => (a.sortOrder || 99) - (b.sortOrder || 99));
+        closeModal('product-modal');
+        renderAll();
+        showToast('💾 产品已保存并同步云端，后续生稿将自动采用新内容！');
+      } catch (err) {
+        showToast(`保存失败：${err.message}`);
+      }
+    };
+
+    window.toggleProductEnabled = async (id) => {
+      const p = (state.products || []).find(x => (x.id || x.code) === id);
+      if (!p) return;
+      const pid = p.id || `prod-${Date.now()}`;
+      try {
+        const saved = await api(`/api/products/${encodeURIComponent(pid)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...p, id: pid, enabled: p.enabled === false })
+        });
+        const idx = state.products.findIndex(x => (x.id || x.code) === id);
+        if (idx >= 0) state.products[idx] = saved;
+        renderAll();
+        showToast(saved.enabled ? '🟢 产品已恢复在售并参与生稿' : '⏸️ 产品已暂停，生稿将自动跳过该产品');
+      } catch (err) {
+        showToast(`状态切换失败：${err.message}`);
+      }
+    };
+
+    window.useProductToGenerate = (id) => {
+      const p = (state.products || []).find(x => (x.id || x.code) === id);
+      if (!p) return;
+      switchTab('importer');
+      switchImporterMode('ai');
+      syncProductSelectors();
+      const tag = p.tag || String(p.code || '').split('（')[0].trim() || 'P';
+      const targetVal = `${tag}|${p.plain || p.internal}`;
+      const impSel = document.getElementById('imp-prod');
+      if (impSel) impSel.value = targetVal;
+      const rawBox = document.getElementById('imp-raw-text');
+      if (rawBox && !rawBox.value.trim() && state.intel.length) {
+        const latest = state.intel[0];
+        rawBox.value = `${latest.summary || ''}\n\n${latest.resortsText || ''}`.trim();
+      }
+      if (rawBox) rawBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(`✨ 已选中产品【${p.code}】并载入最新情报，点击生成预览稿即可！`);
+    };
 
     window.runFullChecker = () => {
       const txt = document.getElementById('full-checker-input').value;
@@ -2420,7 +2655,7 @@
         card(r.leaks.length === 0, '1. 内部代号泄密', r.leaks.length ? `发现泄密：${r.leaks.join('、')}` : '无 A+D / B+C / 内部渠道等泄密') +
         card(r.risks.length === 0, '2. 平台风控红线词', r.risks.length ? `发现敏感词：${r.risks.join('、')}` : '无私我/加V/微信/转账等词') +
         card(r.adBanned.length === 0, '3. 广告法与停办酒店禁词', r.adBanned.length ? `发现禁词：${r.adBanned.join('、')}` : '无保证有房/官方合作/最低价/老铁们/停办酒店等词') +
-        card(r.hasDisclaimer, '4. 必带免责声明', r.hasDisclaimer ? '已包含「具体以实时报价和房态为准」' : '缺少「具体以实时报价和房态为准」');
+        card(r.hasDisclaimer, '4. 必带免责声明', r.hasDisclaimer ? '已包含「具体以实时报价和余位为准」' : '缺少「具体以实时报价和余位为准」');
     };
 
     // =========================================================================

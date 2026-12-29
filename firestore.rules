@@ -190,6 +190,21 @@ service cloud.firestore {
         && isValidShortStr(data.createdAt, 64);
     }
 
+    function isValidProduct(data) {
+      return data.keys().hasAll(['id', 'code', 'internal', 'plain', 'enabled', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'code', 'tag', 'isPrimary', 'enabled', 'sortOrder', 'internal', 'plain', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
+        && isValidShortStr(data.code, 120)
+        && (!('tag' in data) || isValidShortStr(data.tag, 64))
+        && (!('isPrimary' in data) || data.isPrimary is bool)
+        && data.enabled is bool
+        && (!('sortOrder' in data) || data.sortOrder is number)
+        && isValidShortStr(data.internal, 4000)
+        && isValidShortStr(data.plain, 4000)
+        && isValidShortStr(data.createdAt, 64)
+        && isValidShortStr(data.updatedAt, 64);
+    }
+
     function isValidAppConfig(data) {
       return data.keys().hasAll(['key', 'updatedAt'])
         && data.keys().hasOnly(['key', 'text', 'modelChain', 'value', 'token', 'updatedAt'])
@@ -330,6 +345,17 @@ service cloud.firestore {
         && request.resource.data.id == anchorId;
       allow update: if isAdmin()
         && isValidAnchor(request.resource.data)
+        && areImmutableFieldsUnchanged(['id', 'createdAt']);
+    }
+
+    match /products/{productId} {
+      allow get, list: if isTeamMember();
+      allow delete: if isAdmin();
+      allow create: if isAdmin()
+        && isValidProduct(request.resource.data)
+        && request.resource.data.id == productId;
+      allow update: if isAdmin()
+        && isValidProduct(request.resource.data)
         && areImmutableFieldsUnchanged(['id', 'createdAt']);
     }
 

@@ -17,6 +17,7 @@ from .seed_data import (
     SEED_ANCHORS,
     SEED_INTEL,
     SEED_POSTS,
+    SEED_PRODUCTS,
     SEED_SCRIPTS,
     SEED_SOP,
     SEED_VIRAL,
@@ -453,6 +454,64 @@ class FirestoreStore:
 
     def delete_anchor(self, anchor_id: str) -> bool:
         ref = self.db.collection("anchors").document(anchor_id)
+        if not ref.get().exists:
+            return False
+        ref.delete()
+        return True
+
+    # -------------------- PRODUCTS --------------------
+
+    def _seed_products_if_empty(self) -> None:
+        if not self._is_empty("products"):
+            return
+        now = _utc_now()
+        for idx, pr in enumerate(SEED_PRODUCTS, start=1):
+            pid = str(pr.get("id") or f"prod-{idx}")
+            code = str(pr["code"])
+            doc = {
+                "id": pid,
+                "code": code,
+                "tag": str(pr.get("tag") or code.split("（")[0].strip()),
+                "isPrimary": bool(pr.get("isPrimary", idx == 1)),
+                "enabled": bool(pr.get("enabled", True)),
+                "sortOrder": int(pr.get("sortOrder", idx)),
+                "internal": str(pr["internal"]),
+                "plain": str(pr["plain"]),
+                "createdAt": now,
+                "updatedAt": now,
+            }
+            self.db.collection("products").document(pid).set(doc)
+
+    def list_products(self) -> list[dict[str, Any]]:
+        self._seed_products_if_empty()
+        docs = [d.to_dict() for d in self.db.collection("products").stream()]
+        docs.sort(key=lambda x: (int(x.get("sortOrder", 99)), str(x.get("createdAt") or "")))
+        return docs
+
+    def upsert_product(self, item: dict[str, Any]) -> dict[str, Any]:
+        now = _utc_now()
+        pid = str(item.get("id") or "").strip() or f"prod-{uuid.uuid4().hex[:8]}"
+        ref = self.db.collection("products").document(pid)
+        prev = ref.get().to_dict() if ref.get().exists else {}
+        code = str(item.get("code") or prev.get("code") or "未命名产品").strip()
+        tag = str(item.get("tag") or prev.get("tag") or code.split("（")[0].split("(")[0].strip()).strip()
+        doc = {
+            "id": pid,
+            "code": code,
+            "tag": tag,
+            "isPrimary": bool(item.get("isPrimary", prev.get("isPrimary", False))),
+            "enabled": bool(item.get("enabled", prev.get("enabled", True))),
+            "sortOrder": int(item.get("sortOrder", prev.get("sortOrder", 10))),
+            "internal": str(item.get("internal") if "internal" in item else prev.get("internal", "")).strip(),
+            "plain": str(item.get("plain") if "plain" in item else prev.get("plain", "")).strip(),
+            "createdAt": prev.get("createdAt") or now,
+            "updatedAt": now,
+        }
+        ref.set(doc)
+        return doc
+
+    def delete_product(self, product_id: str) -> bool:
+        ref = self.db.collection("products").document(product_id)
         if not ref.get().exists:
             return False
         ref.delete()

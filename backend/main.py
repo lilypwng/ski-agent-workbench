@@ -15,7 +15,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from .ai_service import build_effective_system_prompt, call_gemini_with_fallback
+from .ai_service import (
+    build_effective_system_prompt,
+    build_products_prompt_block,
+    call_gemini_with_fallback,
+)
 from .auth import (
     AuthUser,
     get_current_user,
@@ -150,7 +154,7 @@ def health_check() -> dict[str, Any]:
         "storage": store.mode,
         "authEnabled": is_auth_enabled(),
         "onlineCount": broker.online_count,
-        "version": "4.1",
+        "version": "4.2",
     }
 
 
@@ -209,7 +213,7 @@ def bootstrap_data(user: AuthUser = Depends(require_member)) -> dict[str, Any]:
         "scripts": store.list_scripts(),
         "sopModules": store.list_sop(),
         "anchors": anchors,
-        "products": SEED_PRODUCTS,
+        "products": store.list_products(),
         "config": safe_cfg,
         "onlineCount": broker.online_count,
     }
@@ -443,7 +447,8 @@ async def batch_ingest_posts(
         if not title or not body:
             raise HTTPException(status_code=400, detail=f"第 {idx + 1} 条缺少 title 或 body")
 
-        chk = inspect_text(f"{title}\n{body}")
+        platform = "xianyu" if raw.get("platform") == "xianyu" else "xhs"
+        chk = inspect_text(f"{title}\n{body}", title=title, platform=platform)
         if strict and not chk["ok"]:
             raise HTTPException(
                 status_code=422,
@@ -658,7 +663,48 @@ def export_sop_markdown(_user: AuthUser = Depends(require_member)) -> Response:
     )
 
 
-# ==================== ANCHORS & CONFIG ====================
+# ==================== ANCHORS, PRODUCTS & CONFIG ====================
+
+@app.get("/api/products")
+def list_products(_user: AuthUser = Depends(require_member)) -> list[dict[str, Any]]:
+    return store.list_products()
+
+
+@app.post("/api/products")
+async def create_product(
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    if not str(payload.get("code") or "").strip() or not str(payload.get("plain") or "").strip():
+        raise HTTPException(status_code=400, detail="产品内部编号与对外大白话翻译不能为空")
+    saved = store.upsert_product(payload)
+    await broker.broadcast("products", "upsert", saved["id"])
+    return saved
+
+
+@app.put("/api/products/{product_id}")
+async def update_product(
+    product_id: str,
+    payload: dict[str, Any] = Body(...),
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    payload["id"] = product_id
+    saved = store.upsert_product(payload)
+    await broker.broadcast("products", "upsert", product_id)
+    return saved
+
+
+@app.delete("/api/products/{product_id}")
+async def delete_product(
+    product_id: str,
+    _admin: AuthUser = Depends(require_admin),
+) -> dict[str, Any]:
+    ok = store.delete_product(product_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="产品不存在或已被删除")
+    await broker.broadcast("products", "delete", product_id)
+    return {"deleted": True, "id": product_id}
+
 
 @app.get("/api/anchors")
 def list_anchors(_admin: AuthUser = Depends(require_admin)) -> list[dict[str, Any]]:
@@ -813,13 +859,14 @@ async def ai_generate_draft(
 
     cfg = store.get_config()
     anchors = store.list_anchors()
-    effective_sys = build_effective_system_prompt(cfg["systemPrompt"], anchors)
+    products = store.list_products()
+    effective_sys = build_effective_system_prompt(cfg["systemPrompt"], anchors, products=products)
     api_key = store.get_gemini_api_key()
 
     xhs_schema = (
         "null"
         if platform == "xianyu"
-        else '{ "title": "小红书标题", "coverSuggestion": "原生官网截图红框封面建议", "body": "350-550字V1/V2去广告正文+标签" }'
+        else '{ "title": "严格≤20字的小红书标题(含标点Emoji绝不超20字)", "coverSuggestion": "原生官网截图红框封面建议(零官方图标)", "body": "350-500字V1/V2去广告正文+标签" }'
     )
     xy_schema = (
         "null"
@@ -870,7 +917,8 @@ async def ai_viral_analyze(
     images = payload.get("images") or []
     cfg = store.get_config()
     anchors = store.list_anchors()
-    effective_sys = build_effective_system_prompt(cfg["systemPrompt"], anchors)
+    products = store.list_products()
+    effective_sys = build_effective_system_prompt(cfg["systemPrompt"], anchors, products=products)
     api_key = store.get_gemini_api_key()
 
     parts: list[dict[str, Any]] = [
@@ -943,21 +991,35 @@ async def generate_daily_ops_briefing(
         if snow_intel
         else "（今日尚未运行雪场官网爬虫，请直接结合 Google 实时搜索核实当日雪况）"
     )
+    top_virals = store.list_virals()[:4]
+    products_context = "\n" + build_products_prompt_block(store.list_products())
+    viral_context = (
+        "\n【本账号已验证真实爆款数据基准（选题与标题必须复刻以下高CTR/高评论基因）】：\n"
+        + "\n".join(
+            f"- 《{v.get('title', '')}》（观看 {v.get('metrics', {}).get('views', '-')} / CTR {v.get('metrics', {}).get('ctr', '-')} / 评 {v.get('metrics', {}).get('comments', '-')}）：{v.get('notes', '')}"
+            for v in top_virals
+        )
+        if top_virals
+        else ""
+    )
 
-    briefing_prompt = f"""今天是 {target_date}。请检索过去 24 小时最新全网公开动态，并结合下方实采雪况，为「北美滑雪研究所」小红书矩阵输出一份高质量、可直接指导当日选题的《每日运营与获客简报》（注意：目前账号只做北美纯雪票业务——主力为合作旅行社及雪场特惠雪票通道，叠加少量剩余的 Epic Friend Ticket 亲友票名额，**严禁再写酒店预订或酒票打包套餐**）：
+    briefing_prompt = f"""今天是 {target_date}。请联网检索过去 24–48 小时最新全网公开动态，并结合下方实采雪况与本号历史爆款基准，为「北美滑雪研究所」输出一份可直接供 Antigravity Carbon 高阶模型精撰成稿的《每日纯雪票运营与获客简报》（核心边界：目前只做北美纯雪票——主力为合作旅行社及雪场特惠雪票通道[独立实名、无需持卡人现场陪刷]，辅以极少量剩余官方 Epic Friend Ticket 亲友票余量；**严禁提及酒店预订、住宿或酒票打包套餐**）：
 
-{snow_context}
+{snow_context}{products_context}{viral_context}
 
-请严格按以下 4 大模块输出清晰的结构化简报（不要空泛套话，必须给出具体雪场、具体规则细节与可直接落地的纯雪票标题）：
-1）【Vail 及北美 Epic 热门雪场最新雪况 + Peak Dates / 雪票通道与 Friend Ticket 热点】
-   - 汇总 Vail、Park City、Breckenridge、Beaver Creek、Heavenly、Whistler 等最新降雪/降温/开放动态（严禁编造未获取的数据）。
-   - 梳理当前雪季 Epic Restricted Peak Dates（11/27-28、12/26-31、1/16、2/13-14）、单日窗口高价痛点，以及合作旅行社/雪场特惠雪票通道（不受季卡名额限制、适合多人/旺季）叠加少量 Epic Friend Ticket（50% off 成人窗口价、退改截止票面最后一天 17:00 MT、可抵次年季卡）的雪友高频问题。
-2）【小红书近期北美滑雪 & 留学生组局雪票热门选题与高频搜索词】
-   - 提炼当前时间节点小红书北美留学生及华人雪友的高频搜索词（10-15 个）与高互动雪票避坑/追粉组局切入点（纯雪票，不写酒店）。
-3）【小红书最新私信/评论区引流、票务交易合规与限流红线提醒】
-   - 结合小红书《交易导流违规管理细则》及近期风控重点，明确提醒评论区/私信/主页/群聊严禁出现的导流词、变形谐音与站外交易诱导行为，给出安全互动承接动作。
-4）【5-10 个面向北美留学生及华人群体的高转化纯雪票选题与标题建议】
-   - 给出 8 个左右可直接拍板成稿的高点击、去广告味纯雪票选题（每个包含：目标雪场、雪票痛点切入点、合规标题建议、自然带出的大白话渠道方向——优先主打合作旅行社及雪场特惠雪票通道，按需叠加少量亲友票余量；严禁出现酒店/套餐、严禁出现 A/B/C/D 内部代号、严禁出现官方合作/官方授权/私我/加V/最低价等违禁词）。"""
+请严格按以下 4 大模块输出高密度前线情报（拒绝空话，未查实数据一律标「未获取」）：
+1）【11 大雪场实时雪况 + 官网窗口原价 + 交通/停车/风停救命干货】
+   - 汇总 Whistler、Vail、Park City、Breckenridge、Beaver Creek、Heavenly、Kirkwood、Northstar、Stowe 等最新降雪与开道亮点。
+   - **重点新增检索 ① 官网实时成人单日窗口价**：检索核心雪场未来 3–5 天及周末/Peak Dates 成人单日窗口含税参考原价（用于算账开场与红框封面对比）。
+   - **重点新增检索 ② 进山路况与大风停运预警**：检索科州 I-70、加州太浩湖 I-80/Hwy 50（防滑链 Chain Control）、温哥华 Sea-to-Sky Hwy 99 封路/拥堵及山顶大风缆车 Hold 预警。
+   - **重点新增检索 ③ 热门车场预约动态**：检索 Park City（12:00前预约）、Heavenly、Northstar、Stowe 周末/假期停车预约满位或 4+ 人拼车免费动态。
+2）【小红书 & Reddit 过去 48h 真实票务痛点、闸机查卡动态与高频搜索词】
+   - **重点新增检索 ④ 闸机核验与踩坑真实例子**：检索近期小红书及 Reddit（r/skiing, r/COsnow, r/Whistler, r/tahoe）关于“租季卡被闸机平板抓包封号”“买陌生人亲友票因持卡人不在场刷不进去”“盗刷黑卡被锁票”的最新讨论，以及受限卡在 Peak Dates（12/26-31、1/16 MLK、2/13-14 总统日）被锁痛点。
+   - **重点新增检索 ⑤ 高校假期与长周末 T-3 锁票倒计时**：对照北美高校寒假/开学节点与下一个长周末推算未来 3–10 天最该催哪类人群“提前 1–3 天锁实名票（不接当天急单）”，并提炼 12 个小红书高频搜索词。
+3）【小红书最新评论/私信防限流与票务合规提醒】
+   - 提醒严禁在站内发微信号明文、严禁单列服务费（统一全包一口价）、评论区安全替换话术及防刷屏规则。
+4）【6-8 个高转化纯雪票选题与严格 ≤20 字标题建议】
+   - 每个选题必须包含：目标雪场、痛点切口、**严格 ≤20 字的小红书合规标题（含标点与Emoji绝不超过20字！）**、两行9字内红框封面字建议、自然带出的主力合作旅行社独立实名雪票通道逻辑（零内部代号、零住宿酒店词、零违禁引流词）。"""
 
     try:
         res = await call_gemini_with_fallback(
@@ -1063,15 +1125,15 @@ async def auto_generate_daily_posts(
 
 【任务要求】：
 1. 生成 {xhs_count} 篇小红书自取笔记 + {xianyu_count} 篇闲鱼商品文案（不同帖子必须选择不同雪场或不同痛点切入，严禁同质化，全部聚焦纯雪票）：
-   - 第 1 篇小红书：优先挑选当日新雪量/雪况最亮眼的雪场（或 Peak Dates 限滑/窗口高价痛点），写「每日雪况」或「政策与票务」，主打**合作旅行社及雪场特惠雪票通道（主力）**叠加少量剩余的官方亲友折扣票名额（低至 5 折，具体以实时报价和房态为准）。
-   - 第 2 篇小红书（如需要）：面向北美留学生/华人多人组局、连滑多天或怕踩违规租卡封号坑的痛点，选另一个热门雪场（如 Vail / Whistler Blackcomb / Park City / Heavenly / Breckenridge），写「政策与票务」或「攻略种草」，重点讲透**合作旅行社及雪场特惠雪票通道不受个人季卡名额限制、多人/旺季稳出正规实名雪票**（低至 5 折，具体以实时报价和房态为准）。
-   - 闲鱼文案（如需要）：纯雪票高效交易向结构化文案，清晰写明雪场中英文名、主力合作旅行社及雪场特惠雪票通道 + 少量剩余官方亲友票、低至 5 折、具体以实时报价和房态为准、正规实名出票、拍前核价。
+   - 第 1 篇小红书：优先挑选当日新雪量/雪况最亮眼的雪场（或 Peak Dates 限滑/窗口高价痛点），写「每日雪况」或「政策与票务」，主打**合作旅行社及雪场特惠雪票通道（主力）**叠加少量剩余的官方亲友折扣票名额（低至 5 折，具体以实时报价和余位为准）。
+   - 第 2 篇小红书（如需要）：面向北美留学生/华人多人组局、连滑多天或怕踩违规租卡封号坑的痛点，选另一个热门雪场（如 Vail / Whistler Blackcomb / Park City / Heavenly / Breckenridge），写「政策与票务」或「攻略种草」，重点讲透**合作旅行社及雪场特惠雪票通道不受个人季卡名额限制、多人/旺季稳出正规实名雪票**（低至 5 折，具体以实时报价和余位为准）。
+   - 闲鱼文案（如需要）：纯雪票高效交易向结构化文案，清晰写明雪场中英文名、主力合作旅行社及雪场特惠雪票通道 + 少量剩余官方亲友票、低至 5 折、具体以实时报价和余位为准、正规实名出票、拍前核价。
 2. 【数据真实性铁律】：严禁编造任何未获取的雪况数字或官网票价！如果某雪场字段标注为「未获取」，绝不可编造该字段数值。
 3. 【绝对合规红线】：
    - 全文严禁提及酒店预订、酒店打包或酒票套餐！
    - 标题与正文中严禁出现任何内部编号（严禁出现 产品A/B/C/D、A+D、B+C、内部渠道、B渠道 等字样），一律用客户听得懂的大白话！
    - 严禁出现违禁词：保证有房、官方授权、官方合作、最低价、全网第一、私我、私信我、加V、微信、VX、卖票、转账、代购、老铁们、老炮儿、Logo。
-   - 每篇正文都必须包含完整免责声明：「具体以实时报价和房态为准」。
+   - 每篇正文都必须包含完整免责声明：「具体以实时报价和余位为准」。
    - 小红书文末引导评论区留下【雪场 + 日期 + 天数/人数】，封面采用原生官网票价截图内红框标注风（零官方Logo），并为每篇小红书提供 2 行极简封面红字 `coverNote`（例如 `"旺季窗口价太狠\\n千万别硬买！"`，每行不超过 9 个字）。
 
 请严格返回 JSON 对象：
@@ -1121,15 +1183,17 @@ async def auto_generate_daily_posts(
         if not title or not body:
             continue
 
-        chk = inspect_text(f"{title}\n{body}")
-        has_hotel = any(k in f"{title}\n{body}" for k in ("酒店", "酒票", "打包套餐", "提前7天", "提前 7 天"))
+        platform_raw = "xianyu" if raw.get("platform") == "xianyu" else "xhs"
+        chk = inspect_text(f"{title}\n{body}", title=title, platform=platform_raw)
+        has_hotel = any(k in f"{title}\n{body}" for k in ("房态", "酒店", "酒票", "打包套餐", "提前7天", "提前 7 天"))
         if not chk["ok"] or has_hotel:
             fix_prompt = (
-                "以下文案未通过合规或纯雪票业务质检，请在不改变真实数据的前提下修复全部问题，返回严格 JSON {\"title\": \"...\", \"body\": \"...\"}：\n"
+                "以下文案未通过合规、标题20字上限或纯雪票业务质检，请在不改变真实数据的前提下修复全部问题，返回严格 JSON {\"title\": \"...\", \"body\": \"...\"}：\n"
                 f"合规详情：{json.dumps(chk, ensure_ascii=False)}；是否误含酒店/套餐内容：{has_hotel}\n"
-                "要求：1) 彻底删除任何酒店/打包套餐/提前7天订房内容，只保留合作旅行社及雪场特惠雪票通道+少量亲友票；"
-                "2) 清除全部内部代号（A/B/C/D、A+D、B+C、内部渠道）和全部违禁词（含官方合作、官方授权等）；"
-                "3) 确保正文包含「具体以实时报价和房态为准」。\n"
+                "要求：0) 若为小红书(xhs)，标题总字数(含中英文/数字/标点/Emoji)必须严格 ≤ 20 字！"
+                "1) 彻底删除任何酒店/打包套餐/提前7天订房内容，只保留合作旅行社及雪场特惠雪票通道+少量亲友票；"
+                "2) 清除全部内部代号（A/B/C/D、A+D、B+C、内部渠道）和全部违禁词（含官方合作、官方授权、Logo等）；"
+                "3) 确保正文包含「具体以实时报价和余位为准」。\n"
                 f"原标题：{title}\n原正文：\n{body}"
             )
             try:
@@ -1144,8 +1208,8 @@ async def auto_generate_daily_posts(
                 fixed = json.loads(fix_res["text"])
                 title = str(fixed.get("title") or title).strip()
                 body = str(fixed.get("body") or body).strip()
-                chk = inspect_text(f"{title}\n{body}")
-                has_hotel = any(k in f"{title}\n{body}" for k in ("酒店", "酒票", "打包套餐"))
+                chk = inspect_text(f"{title}\n{body}", title=title, platform=platform_raw)
+                has_hotel = any(k in f"{title}\n{body}" for k in ("房态", "酒店", "酒票", "打包套餐"))
             except Exception:
                 pass
 
@@ -1169,7 +1233,7 @@ async def auto_generate_daily_posts(
             "resort": resort,
             "category": category,
             "product": product,
-            "sourceBadge": f"🤖 每日实时雪况自动生成 ({res['modelUsed']})",
+            "sourceBadge": f"🤖 生成模型：{res['modelUsed']} (云端自动)",
             "filename": f"{target_date}_{resort}_{category}_{title[:12]}",
             "fetchTime": str(target_intel.get("fetchTime") or datetime.now().strftime("%Y-%m-%d %H:%M")),
             "validity": "7天" if platform == "xianyu" else "48小时",

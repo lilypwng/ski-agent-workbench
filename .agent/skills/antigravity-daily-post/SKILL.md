@@ -11,7 +11,7 @@ description: >-
 
 ## 1. 前置必读规范
 执行本流程前，必须同时遵守：
-- [product-compliance](../product-compliance/SKILL.md)：纯雪票双通道定位（主力：合作旅行社及雪场特惠雪票通道；补充：少量剩余官方 Epic Friend Ticket 亲友票）、零内部代号、必带「低至 5 折」+「具体以实时报价和房态为准」、零违禁词、严禁提及已下线的酒店/酒票套餐。
+- [product-compliance](../product-compliance/SKILL.md)：纯雪票双通道定位（主力：合作旅行社及雪场特惠雪票通道；补充：少量剩余官方 Epic Friend Ticket 亲友票）、零内部代号、必带「低至 5 折」+「具体以实时报价和余位为准」、零违禁词、严禁提及「房态」及已下线的酒店/酒票套餐。
 - [xhs-copywriter](../xhs-copywriter/SKILL.md)：V1/V2 去广告四段式小红书骨架（350–550 字）与闲鱼结构化纯雪票文案规范。
 
 ## 2. 标准 4 步执行 SOP
@@ -45,13 +45,13 @@ python scripts/antigravity_publish.py fetch-briefing
       "product": "B+C",
       "coverSuggestion": "Whistler 官网单日窗口票价原生截图，红框圈出成人原价，截图内极简红字标注（零官方Logo）",
       "coverNote": "暴雪冲粉别硬买\n合作通道省一半！",
-      "title": "标题（严禁含内部代号与违禁词）",
-      "body": "完整四段式正文 + 话题标签（必须含“低至 5 折”与“具体以实时报价和房态为准”）"
+      "title": "标题严格≤20字（严禁超20字/内部代号/违禁词）",
+      "body": "完整四段式正文 + 话题标签（必须含“低至 5 折”与“具体以实时报价和余位为准”，严禁含“房态”）"
     }
   ]
 }
 ```
-> 注：`coverNote` 为两行截图内极简红字（用 `\n` 分隔，每行不超过 9 个字），用于自动生成红框封面图。
+> 注：1) **小红书 `title` 总字符数（含中英文、数字、标点、Emoji）必须严格 `≤ 20 字`（最佳 16–19 字）**，超 20 字会被 `compliance_check.py` 强制拦截；2) `coverNote` 为两行截图内极简红字（用 `\n` 分隔，每行不超过 9 个字），用于自动生成红框封面图。
 
 ### Step 3｜本地合规排雷 + 一键直推工作台 + 自动挂载官网红框封面
 运行直推命令：
@@ -62,7 +62,7 @@ python scripts/antigravity_publish.py publish --file data/drafts/YYYY-MM-DD_anti
 该命令会自动完成：
 1. 逐篇执行合规扫描（内部代号泄密、平台风控词、广告法/停办酒店禁词、必带免责声明），任一篇不通过即拦截；
 2. 自动清理同日未被代理认领的旧 Flash 自动草稿（`--replace-flash-today`）；
-3. 批量推送到线上工作台（打标 `✨ Antigravity 精撰直推`）；
+3. 批量推送到线上工作台（明确标注当前生成模型，如 `✨ Gemini Carbon 精撰直推`）；
 4. 自动启动无头浏览器截取对应雪场官网无 Logo 票价卡片，合成红框 + 红箭头 + `coverNote` 封面，上传并绑定到每篇新小红书帖子。
 
 ### Step 4｜向主理人汇报上架结果

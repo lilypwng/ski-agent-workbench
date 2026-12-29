@@ -14,11 +14,14 @@ from backend.compliance import inspect_text  # noqa: E402
 
 
 def check_item(item: dict[str, Any], idx: int) -> tuple[bool, list[str]]:
-    title = str(item.get("title") or "")
-    body = str(item.get("body") or "")
+    platform = str(item.get("platform") or "xhs").strip()
+    title = str(item.get("title") or "").strip()
+    body = str(item.get("body") or "").strip()
     combined = f"{title}\n{body}"
-    res = inspect_text(combined)
+    res = inspect_text(combined, title=title, platform=platform)
     errors: list[str] = []
+    if res.get("titleTooLong"):
+        errors.append(f"小红书标题超长 ({len(title)}/20字): 请严格压缩至 20 字以内")
     if res["leaks"]:
         errors.append(f"内部代号泄密: {', '.join(res['leaks'])}")
     if res["risks"]:
@@ -26,9 +29,9 @@ def check_item(item: dict[str, Any], idx: int) -> tuple[bool, list[str]]:
     if res["adBanned"]:
         errors.append(f"违禁词/土味词: {', '.join(res['adBanned'])}")
     if not res["hasDisclaimer"]:
-        errors.append("缺少必带免责声明「具体以实时报价和房态为准」")
-    if any(k in combined for k in ("雪场酒店", "酒票打包", "酒店打包", "酒店套餐", "单订酒店")):
-        errors.append("当前仅做纯雪票业务，正文/标题请移除已下线的酒店或酒票套餐描述")
+        errors.append("缺少必带免责声明「具体以实时报价和余位为准」")
+    if any(k in combined for k in ("房态", "酒店", "酒票", "打包套餐", "单订酒店", "提前7天", "提前 7 天")):
+        errors.append("当前仅做纯雪票业务，正文/标题请移除「房态」及已下线的酒店或酒票套餐描述")
     return (len(errors) == 0, errors)
 
 
