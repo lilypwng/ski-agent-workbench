@@ -154,7 +154,7 @@ def health_check() -> dict[str, Any]:
         "storage": store.mode,
         "authEnabled": is_auth_enabled(),
         "onlineCount": broker.online_count,
-        "version": "4.2",
+        "version": "4.3",
     }
 
 
@@ -214,6 +214,7 @@ def bootstrap_data(user: AuthUser = Depends(require_member)) -> dict[str, Any]:
         "sopModules": store.list_sop(),
         "anchors": anchors,
         "products": store.list_products(),
+        "media": store.list_media(),
         "config": safe_cfg,
         "onlineCount": broker.online_count,
     }
@@ -704,6 +705,80 @@ async def delete_product(
         raise HTTPException(status_code=404, detail="产品不存在或已被删除")
     await broker.broadcast("products", "delete", product_id)
     return {"deleted": True, "id": product_id}
+
+
+# ==================== MEDIA ASSET LIBRARY ====================
+
+@app.get("/api/media")
+def list_media(
+    resort: str = Query(default=""),
+    sourceType: str = Query(default=""),
+    _user: AuthUser = Depends(require_member),
+) -> list[dict[str, Any]]:
+    items = store.list_media()
+    if resort:
+        items = [x for x in items if str(x.get("resort") or "").lower() == resort.lower()]
+    if sourceType:
+        items = [x for x in items if str(x.get("sourceType") or "") == sourceType]
+    return items
+
+
+@app.post("/api/media")
+async def register_media(
+    payload: dict[str, Any] = Body(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    if not str(payload.get("url") or "").strip():
+        raise HTTPException(status_code=400, detail="素材图片 URL 不能为空")
+    payload.setdefault("uploadedBy", user.display_name or user.email)
+    saved = store.upsert_media(payload)
+    await broker.broadcast("media", "upsert", saved["id"])
+    return saved
+
+
+@app.post("/api/media/upload")
+async def upload_media_asset(
+    file: UploadFile = File(...),
+    resort: str = Query(default="通用"),
+    sourceType: str = Query(default="own_photo"),
+    title: str = Query(default=""),
+    licenseNote: str = Query(default=""),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    suffix = Path(file.filename or "photo.jpg").suffix.lower()
+    if suffix not in {".png", ".jpg", ".jpeg", ".webp", ".gif"}:
+        suffix = ".jpg"
+    content = await file.read()
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="图片大小不能超过 10MB")
+    try:
+        saved_img = store.save_upload(content, ext=suffix, prefix="media", uploaded_by_uid=user.uid)
+    except ValueError as exc:
+        raise HTTPException(status_code=413, detail=str(exc))
+    asset = store.upsert_media(
+        {
+            "resort": resort.strip() or "通用",
+            "sourceType": sourceType.strip() or "own_photo",
+            "title": title.strip() or Path(file.filename or "实拍素材").stem,
+            "url": saved_img["url"],
+            "licenseNote": licenseNote.strip() or ("自有实拍素材" if sourceType == "own_photo" else ""),
+            "uploadedBy": user.display_name or user.email,
+        }
+    )
+    await broker.broadcast("media", "upsert", asset["id"])
+    return asset
+
+
+@app.delete("/api/media/{media_id}")
+async def delete_media(
+    media_id: str,
+    _user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    ok = store.delete_media(media_id)
+    if not ok:
+        raise HTTPException(status_code=404, detail="素材不存在或已被删除")
+    await broker.broadcast("media", "delete", media_id)
+    return {"deleted": True, "id": media_id}
 
 
 @app.get("/api/anchors")

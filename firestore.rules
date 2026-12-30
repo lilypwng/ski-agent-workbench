@@ -359,6 +359,10 @@ service cloud.firestore {
         && areImmutableFieldsUnchanged(['id', 'createdAt']);
     }
 
+    match /media_assets/{mediaId} {
+      allow get, list, create, update, delete: if isTeamMember();
+    }
+
     match /app_config/{configKey} {
       allow get, list, delete: if isAdmin();
       allow create: if isAdmin()

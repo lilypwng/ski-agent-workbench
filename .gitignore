@@ -35,4 +35,7 @@ desktop.ini
 v3_6.html
 *.png
 !assets/docs/*.png
+assets/media_library/**/*.jpg
+assets/media_library/**/*.jpeg
+assets/media_library/**/*.webp
 北美滑雪研究所_代理商SOP_*.md

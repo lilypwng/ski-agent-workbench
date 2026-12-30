@@ -182,6 +182,10 @@
         <button onclick="switchTab('products')" data-tab="products" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
           <span>📦 产品库与合规红线</span>
         </button>
+        <button onclick="switchTab('media')" data-tab="media" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
+          <span>🖼️ 素材库</span>
+          <span id="badge-media" class="px-1.5 py-0.2 text-[10px] rounded-full bg-slate-100 text-slate-600">0</span>
+        </button>
         <button onclick="switchTab('viral')" data-tab="viral" class="tab-btn px-3 py-2 rounded-xl text-xs sm:text-sm font-medium whitespace-nowrap transition flex items-center gap-1.5">
           <span>🔥 爆款分析与复盘</span>
         </button>
@@ -618,6 +622,91 @@
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">3. 广告法与业务禁词：等待输入...</div>
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-500">4. 必带免责声明校验：等待输入...</div>
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4.5: 🖼️ 视觉素材库 (自有实拍 + AI雪景 + 免版权图 + 干货卡) ==================== -->
+    <section id="view-media" class="hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">🖼️ 北美雪场视觉素材库（自有实拍 · AI 纪实雪景 · 免版权实拍 · 干货信息卡）</h2>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">零官方 Logo · 支持手动批量传图</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-1">你可以在这里手动上传手机拍的真实雪场照片（支持一次多选），也可以管理 AI 纪实雪景、免版权实拍图与干货避坑卡；任意素材均可一键挂载到小红书帖子组成「多图套组」。</p>
+          </div>
+        </div>
+
+        <!-- Upload Box -->
+        <div class="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">归属雪场</label>
+            <select id="media-up-resort" class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl">
+              <option value="Whistler Blackcomb">Whistler Blackcomb（惠斯勒）</option>
+              <option value="Vail">Vail（韦尔）</option>
+              <option value="Park City">Park City（帕克城）</option>
+              <option value="Kirkwood">Kirkwood（太浩湖）</option>
+              <option value="Heavenly">Heavenly（太浩湖）</option>
+              <option value="Northstar">Northstar（太浩湖）</option>
+              <option value="Breckenridge">Breckenridge</option>
+              <option value="Beaver Creek">Beaver Creek</option>
+              <option value="Stowe">Stowe（美东）</option>
+              <option value="通用">通用 / 多雪场</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">素材类型</label>
+            <select id="media-up-type" class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl">
+              <option value="own_photo">📱 自有手机实拍（优先推荐）</option>
+              <option value="ai_scene">✨ AI 纪实雪景图（无 Logo）</option>
+              <option value="stock_cc0">🌍 免版权商用实拍图</option>
+              <option value="info_card">📋 干货避坑信息卡</option>
+              <option value="redbox_cover">🔴 官网红框票价对比图</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-600 mb-1">素材标题 / 备注（可选）</label>
+            <input id="media-up-title" type="text" placeholder="如：Kirkwood 27寸粉雪树林实拍" class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl" />
+          </div>
+          <div class="sm:col-span-3">
+            <label class="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer shadow-xs transition">
+              <i data-lucide="upload" class="w-4 h-4"></i>
+              <span id="media-up-btn-text">选择照片批量上传</span>
+              <input id="media-up-files" type="file" accept="image/*" multiple class="hidden" onchange="handleMediaBatchUpload(event)" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="media-filter-resort" onchange="renderMediaTab()" class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+              <option value="ALL">全部雪场</option>
+              <option value="Whistler Blackcomb">Whistler Blackcomb</option>
+              <option value="Vail">Vail</option>
+              <option value="Park City">Park City</option>
+              <option value="Kirkwood">Kirkwood</option>
+              <option value="Heavenly">Heavenly</option>
+              <option value="Northstar">Northstar</option>
+              <option value="Stowe">Stowe</option>
+              <option value="通用">通用</option>
+            </select>
+            <select id="media-filter-type" onchange="renderMediaTab()" class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
+              <option value="ALL">全部来源类型</option>
+              <option value="own_photo">📱 自有手机实拍</option>
+              <option value="ai_scene">✨ AI 纪实雪景</option>
+              <option value="stock_cc0">🌍 免版权实拍图</option>
+              <option value="info_card">📋 干货信息卡</option>
+              <option value="redbox_cover">🔴 官网红框图</option>
+            </select>
+            <input id="media-search" type="text" oninput="renderMediaTab()" placeholder="按标题或备注搜索..." class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl w-44 sm:w-56" />
+          </div>
+          <div id="media-count-text" class="text-xs text-slate-500">共 0 张素材</div>
+        </div>
+
+        <!-- Grid -->
+        <div id="media-grid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4"></div>
       </div>
     </section>
 
@@ -1164,6 +1253,7 @@
       systemPrompt: '',
       defaultSystemPrompt: '',
       products: [],
+      media: [],
       anchors: [],
       posts: [],
       intel: [],
@@ -1245,6 +1335,7 @@
         state.sopModules = data.sopModules || [];
         state.anchors = data.anchors || [];
         state.products = data.products || [];
+        state.media = data.media || [];
         state.onlineCount = data.onlineCount || 1;
 
         const cfg = data.config || {};
@@ -1301,6 +1392,7 @@
         else if (entity === 'scripts') state.scripts = await api('/api/scripts');
         else if (entity === 'sop') state.sopModules = await api('/api/sop');
         else if (entity === 'products') state.products = await api('/api/products');
+        else if (entity === 'media') state.media = await api('/api/media');
         else if (entity === 'anchors' && state.isAdmin) state.anchors = await api('/api/anchors');
         else if (entity === 'config' && state.isAdmin) {
           const cfg = await api('/api/config');
@@ -1402,6 +1494,10 @@
           await api(`/api/products/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
           state.products = state.products.filter(x => x.id !== target.id);
           showToast('🗑️ 产品已从数据库删除');
+        } else if (target.type === 'media') {
+          await api(`/api/media/${encodeURIComponent(target.id)}`, { method: 'DELETE' });
+          state.media = state.media.filter(x => x.id !== target.id);
+          showToast('🗑️ 素材已删除');
         }
         renderAll();
       } catch (err) {
@@ -1422,7 +1518,7 @@
           active ? 'bg-slate-900 text-white font-semibold shadow-xs' : 'text-slate-600 hover:bg-slate-100 font-medium'
         }`;
       });
-      ['xhs', 'xianyu', 'importer', 'products', 'viral', 'scripts', 'sop'].forEach(t => {
+      ['xhs', 'xianyu', 'importer', 'products', 'media', 'viral', 'scripts', 'sop'].forEach(t => {
         document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
       });
       renderAll();
@@ -1584,12 +1680,15 @@
       document.getElementById('agent-name-display').textContent = state.agentName;
       document.getElementById('badge-xhs').textContent = state.posts.filter(p => p.platform === 'xhs' && !p.claimedBy).length;
       document.getElementById('badge-xianyu').textContent = state.posts.filter(p => p.platform === 'xianyu' && !p.claimedBy).length;
+      const bm = document.getElementById('badge-media');
+      if (bm) bm.textContent = (state.media || []).length;
       syncProductSelectors();
 
       if (state.activeTab === 'xhs') renderXhs();
       if (state.activeTab === 'xianyu') renderXianyu();
       if (state.activeTab === 'importer') renderImporterTab();
       if (state.activeTab === 'products') renderProductsTab();
+      if (state.activeTab === 'media') renderMediaTab();
       if (state.activeTab === 'viral') renderViralTab();
       if (state.activeTab === 'scripts') renderScriptsTab();
       if (state.activeTab === 'sop') renderSopTab();
@@ -1702,36 +1801,47 @@
                 </div>
               ` : ''}
 
-              ${(p.coverSuggestion || p.coverImageUrl) ? `
-                <div class="bg-xhs-50/50 border border-xhs-100 rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="flex items-start gap-3 min-w-0">
-                    ${p.coverImageUrl ? `
-                      <div class="shrink-0 flex flex-col items-center gap-1">
-                        <img src="${esc(p.coverImageUrl)}" onclick="openLightbox('${esc(p.coverImageUrl)}', '${esc((p.resort || 'cover') + '_' + (p.date || '') + '.png')}')" class="w-20 h-[106px] rounded-xl object-cover border border-xhs-200 shadow-2xs cursor-zoom-in bg-white" title="点击查看大图 / 手机长按保存" />
-                        <span class="text-[10px] text-slate-400">主图预览</span>
+              ${(() => {
+                const imgs = Array.from(new Set([p.coverImageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(Boolean)));
+                if (!p.coverSuggestion && !imgs.length) return '';
+                const imgLabels = ['图1 封面', '图2 比价', '图3 干货卡', '图4 实景'];
+                return `
+                <div class="bg-xhs-50/50 border border-xhs-100 rounded-xl p-3 flex flex-col gap-2.5">
+                  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                    <div class="flex items-start gap-2.5 min-w-0 flex-1 overflow-x-auto pb-1">
+                      ${imgs.map((url, idx) => `
+                        <div class="shrink-0 flex flex-col items-center gap-1">
+                          <img src="${esc(url)}" onclick="openLightbox('${esc(url)}', '${esc((p.resort || 'img') + '_' + (p.date || '') + '_' + (idx + 1) + '.jpg')}')" class="w-20 h-[106px] rounded-xl object-cover border ${idx === 0 ? 'border-xhs-400 ring-1 ring-xhs-200' : 'border-slate-200'} shadow-2xs cursor-zoom-in bg-white" title="点击查看大图 / 手机长按保存" />
+                          <span class="text-[10px] ${idx === 0 ? 'text-xhs-700 font-semibold' : 'text-slate-400'}">${imgLabels[idx] || ('图' + (idx + 1))}</span>
+                        </div>
+                      `).join('')}
+                      <div class="text-xs text-slate-700 leading-relaxed space-y-1.5 min-w-[160px]">
+                        <div><span class="font-bold text-xhs-700">🖼️ ${platform === 'xhs' ? '配图套组 / 封面建议' : '配图建议'}：</span>${esc(p.coverSuggestion || '已附带高清 3:4 配图')}</div>
+                        ${imgs.length ? `<div class="text-[11px] text-emerald-700 font-medium">✅ 已挂载 ${imgs.length} 张配图（点击缩略图放大，支持一键逐张保存）</div>` : ''}
                       </div>
-                    ` : ''}
-                    <div class="text-xs text-slate-700 leading-relaxed space-y-1.5">
-                      <div><span class="font-bold text-xhs-700">🖼️ ${platform === 'xhs' ? '主图预览 / 封面建议' : '配图建议'}：</span>${esc(p.coverSuggestion || '已附带自动生成高清 3:4 封面图')}</div>
-                      ${p.coverImageUrl ? `<div class="text-[11px] text-emerald-700 font-medium">✅ 已绑定自动生成封面（支持手机点击放大后长按保存或一键下载）</div>` : ''}
+                    </div>
+                    <div class="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0">
+                      ${imgs.length > 1 ? `
+                        <button onclick="downloadPostGallery('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
+                          <i data-lucide="download" class="w-3 h-3"></i>
+                          <span>下载全部配图 (${imgs.length}张)</span>
+                        </button>
+                      ` : (imgs.length === 1 ? `
+                        <a href="${esc(imgs[0])}" download="${esc((p.resort || 'cover') + '_' + (p.date || '') + '.jpg')}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
+                          <i data-lucide="download" class="w-3 h-3"></i>
+                          <span>一键下载主图</span>
+                        </a>
+                      ` : '')}
+                      ${platform === 'xhs' ? `
+                        <button onclick="switchTab('media')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-alpine-50 text-alpine-700 border border-alpine-200 text-[11px] font-semibold transition">
+                          <i data-lucide="images" class="w-3 h-3"></i>
+                          <span>去素材库换图/加图</span>
+                        </button>
+                      ` : ''}
                     </div>
                   </div>
-                  <div class="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0">
-                    ${p.coverImageUrl ? `
-                      <a href="${esc(p.coverImageUrl)}" download="${esc((p.resort || 'cover') + '_' + (p.date || '') + '.png')}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
-                        <i data-lucide="download" class="w-3 h-3"></i>
-                        <span>一键下载主图</span>
-                      </a>
-                    ` : ''}
-                    ${platform === 'xhs' ? `
-                      <button onclick="openCoverMaker()" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-xhs-50 text-xhs-700 border border-xhs-200 text-[11px] font-semibold transition">
-                        <i data-lucide="wand-2" class="w-3 h-3"></i>
-                        <span>去红框工具制作</span>
-                      </button>
-                    ` : ''}
-                  </div>
-                </div>
-              ` : ''}
+                </div>`;
+              })()}
 
               <!-- Title + Copy Title -->
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
@@ -2633,8 +2743,151 @@
         const latest = state.intel[0];
         rawBox.value = `${latest.summary || ''}\n\n${latest.resortsText || ''}`.trim();
       }
-      if (rawBox) rawBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      showToast(`✨ 已选中产品【${p.code}】并载入最新情报，点击生成预览稿即可！`);
+      showToast(`✨ 已锁定产品「${p.code}」，可直接在 AI 仿写区生成帖子`);
+    };
+
+    // =========================================================================
+    // 7.5 TAB 4.5: VISUAL MEDIA ASSET LIBRARY & MULTI-IMAGE GALLERY
+    // =========================================================================
+    const MEDIA_TYPE_LABELS = {
+      own_photo: { label: '📱 自有实拍', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      ai_scene: { label: '✨ AI 纪实雪景', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      stock_cc0: { label: '🌍 免版权实拍', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+      info_card: { label: '📋 干货信息卡', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+      redbox_cover: { label: '🔴 官网红框图', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+    };
+
+    window.downloadPostGallery = (postId) => {
+      const p = state.posts.find(x => x.id === postId);
+      if (!p) return;
+      const imgs = Array.from(new Set([p.coverImageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(Boolean)));
+      imgs.forEach((url, idx) => {
+        setTimeout(() => {
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `${(p.resort || 'ski').replace(/\s+/g, '_')}_${p.date || ''}_图${idx + 1}.jpg`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        }, idx * 280);
+      });
+      showToast(`⬇️ 正在逐张下载全部 ${imgs.length} 张配图...`);
+    };
+
+    function renderMediaTab() {
+      const resortFilter = document.getElementById('media-filter-resort')?.value || 'ALL';
+      const typeFilter = document.getElementById('media-filter-type')?.value || 'ALL';
+      const q = (document.getElementById('media-search')?.value || '').trim().toLowerCase();
+      let list = [...(state.media || [])];
+      if (resortFilter !== 'ALL') list = list.filter(x => (x.resort || '') === resortFilter);
+      if (typeFilter !== 'ALL') list = list.filter(x => (x.sourceType || '') === typeFilter);
+      if (q) list = list.filter(x => `${x.title || ''} ${x.resort || ''} ${x.licenseNote || ''}`.toLowerCase().includes(q));
+
+      const countEl = document.getElementById('media-count-text');
+      if (countEl) countEl.textContent = `共 ${list.length} 张素材（总库 ${(state.media || []).length} 张）`;
+      const grid = document.getElementById('media-grid');
+      if (!grid) return;
+      if (!list.length) {
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl border border-dashed border-slate-200">暂无匹配素材，点击上方「选择照片批量上传」即可添加你自己的滑雪实拍图。</div>`;
+        return;
+      }
+
+      const xhsPosts = (state.posts || []).filter(p => p.platform === 'xhs').slice(0, 20);
+      const postOpts = xhsPosts.map(p => `<option value="${esc(p.id)}">[${esc(p.date)}] ${esc((p.title || '').slice(0, 18))}</option>`).join('');
+
+      grid.innerHTML = list.map(m => {
+        const meta = MEDIA_TYPE_LABELS[m.sourceType] || { label: m.sourceType || '素材', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs flex flex-col">
+            <div class="relative aspect-[3/4] bg-slate-100 overflow-hidden group">
+              <img src="${esc(m.url)}" loading="lazy" onclick="openLightbox('${esc(m.url)}', '${esc((m.title || m.resort || 'media') + '.jpg')}')" class="w-full h-full object-cover cursor-zoom-in group-hover:scale-[1.02] transition" />
+              <span class="absolute top-2 left-2 px-2 py-0.5 text-[10px] font-semibold rounded-full border backdrop-blur-xs ${meta.cls}">${meta.label}</span>
+              <span class="absolute top-2 right-2 px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-900/75 text-white">${esc(m.resort || '通用')}</span>
+            </div>
+            <div class="p-3 space-y-2 flex-1 flex flex-col justify-between">
+              <div>
+                <div class="text-xs font-bold text-slate-800 truncate" title="${esc(m.title)}">${esc(m.title || '未命名素材')}</div>
+                <div class="text-[11px] text-slate-400 truncate mt-0.5">${esc(m.licenseNote || m.uploadedBy || '')}</div>
+              </div>
+              <div class="space-y-1.5 pt-1 border-t border-slate-100">
+                ${xhsPosts.length ? `
+                  <div class="flex items-center gap-1">
+                    <select id="attach-sel-${esc(m.id)}" class="flex-1 min-w-0 px-2 py-1 text-[11px] bg-slate-50 border border-slate-200 rounded-lg truncate">
+                      ${postOpts}
+                    </select>
+                    <button onclick="attachMediaToPost('${esc(m.id)}', false)" class="shrink-0 px-2 py-1 rounded-lg bg-alpine-50 hover:bg-alpine-100 text-alpine-700 border border-alpine-200 text-[11px] font-semibold" title="追加为帖子配图">加图</button>
+                    <button onclick="attachMediaToPost('${esc(m.id)}', true)" class="shrink-0 px-2 py-1 rounded-lg bg-xhs-50 hover:bg-xhs-100 text-xhs-700 border border-xhs-200 text-[11px] font-semibold" title="设为帖子图1主封面">设封面</button>
+                  </div>
+                ` : ''}
+                <div class="flex items-center justify-between gap-1.5">
+                  <a href="${esc(m.url)}" download="${esc((m.title || 'media') + '.jpg')}" class="flex-1 text-center px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium">下载原图</a>
+                  <button onclick="askDelete('media', '${esc(m.id)}', '确定删除素材「${esc((m.title || '').replace(/'/g, ''))}」吗？')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-medium">删除</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    window.handleMediaBatchUpload = async (ev) => {
+      const files = Array.from(ev.target.files || []);
+      if (!files.length) return;
+      const resort = document.getElementById('media-up-resort')?.value || '通用';
+      const sourceType = document.getElementById('media-up-type')?.value || 'own_photo';
+      const baseTitle = (document.getElementById('media-up-title')?.value || '').trim();
+      const btnText = document.getElementById('media-up-btn-text');
+      if (btnText) btnText.textContent = `上传中 (0/${files.length})...`;
+      let okCount = 0;
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const fd = new FormData();
+        fd.append('file', f);
+        const title = baseTitle ? (files.length > 1 ? `${baseTitle} #${i + 1}` : baseTitle) : f.name.replace(/\.[^.]+$/, '');
+        const qs = new URLSearchParams({ resort, sourceType, title });
+        try {
+          const saved = await api(`/api/media/upload?${qs.toString()}`, { method: 'POST', body: fd });
+          state.media = [saved, ...(state.media || []).filter(x => x.id !== saved.id)];
+          okCount++;
+          if (btnText) btnText.textContent = `上传中 (${okCount}/${files.length})...`;
+        } catch (err) {
+          showToast(`上传 ${f.name} 失败：${err.message}`);
+        }
+      }
+      if (btnText) btnText.textContent = '选择照片批量上传';
+      ev.target.value = '';
+      if (document.getElementById('media-up-title')) document.getElementById('media-up-title').value = '';
+      renderAll();
+      if (okCount) showToast(`✅ 成功上传 ${okCount} 张照片至「🖼️ 素材库」！`);
+    };
+
+    window.attachMediaToPost = async (mediaId, asCover = false) => {
+      const m = (state.media || []).find(x => x.id === mediaId);
+      const sel = document.getElementById(`attach-sel-${mediaId}`);
+      if (!m || !sel || !sel.value) return;
+      const p = state.posts.find(x => x.id === sel.value);
+      if (!p) return;
+      const existingGallery = Array.from(new Set([p.coverImageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(Boolean)));
+      let newCover = p.coverImageUrl || '';
+      let newGallery = [...existingGallery];
+      if (asCover) {
+        newCover = m.url;
+        newGallery = [m.url, ...existingGallery.filter(u => u !== m.url)];
+      } else {
+        if (!newCover) newCover = m.url;
+        if (!newGallery.includes(m.url)) newGallery.push(m.url);
+      }
+      try {
+        const updated = await api(`/api/posts/${encodeURIComponent(p.id)}`, {
+          method: 'PUT',
+          body: JSON.stringify({ ...p, coverImageUrl: newCover, galleryUrls: newGallery })
+        });
+        const idx = state.posts.findIndex(x => x.id === p.id);
+        if (idx >= 0) state.posts[idx] = updated;
+        renderAll();
+        showToast(asCover ? `✅ 已设为「${p.title.slice(0, 12)}」的图1主封面！` : `✅ 已追加到「${p.title.slice(0, 12)}」配图套组（共 ${newGallery.length} 张）！`);
+      } catch (err) {
+        showToast(`挂载失败：${err.message}`);
+      }
     };
 
     window.runFullChecker = () => {

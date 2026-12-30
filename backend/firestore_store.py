@@ -215,6 +215,7 @@ class FirestoreStore:
             "validity": p.get("validity", prev.get("validity", "48小时")),
             "coverSuggestion": p.get("coverSuggestion", prev.get("coverSuggestion", "")),
             "coverImageUrl": p.get("coverImageUrl", prev.get("coverImageUrl", "")),
+            "galleryUrls": [str(u).strip() for u in (p.get("galleryUrls") if isinstance(p.get("galleryUrls"), list) else prev.get("galleryUrls", [])) if str(u).strip()],
             "title": p.get("title", prev.get("title", "")),
             "body": p.get("body", prev.get("body", "")),
             "claimedBy": p.get("claimedBy", prev.get("claimedBy", "")) or "",
@@ -609,6 +610,39 @@ class FirestoreStore:
         if not b64:
             return None
         return base64.b64decode(b64), str(doc.get("mimeType") or "image/png")
+
+    # -------------------- MEDIA ASSET LIBRARY --------------------
+
+    def list_media(self) -> list[dict[str, Any]]:
+        docs = [d.to_dict() for d in self.db.collection("media_assets").stream()]
+        docs.sort(key=lambda x: str(x.get("createdAt") or ""), reverse=True)
+        return docs
+
+    def upsert_media(self, item: dict[str, Any]) -> dict[str, Any]:
+        now = _utc_now()
+        mid = str(item.get("id") or "").strip() or f"media-{uuid.uuid4().hex[:10]}"
+        ref = self.db.collection("media_assets").document(mid)
+        prev = ref.get().to_dict() if ref.get().exists else {}
+        doc = {
+            "id": mid,
+            "resort": str(item.get("resort") or prev.get("resort") or "通用").strip() or "通用",
+            "sourceType": str(item.get("sourceType") or prev.get("sourceType") or "own_photo").strip() or "own_photo",
+            "title": str(item.get("title") or prev.get("title") or "").strip(),
+            "url": str(item.get("url") or prev.get("url") or "").strip(),
+            "licenseNote": str(item.get("licenseNote") or prev.get("licenseNote") or "").strip(),
+            "uploadedBy": str(item.get("uploadedBy") or prev.get("uploadedBy") or "").strip(),
+            "createdAt": prev.get("createdAt") or str(item.get("createdAt") or now),
+            "updatedAt": now,
+        }
+        ref.set(doc)
+        return doc
+
+    def delete_media(self, media_id: str) -> bool:
+        ref = self.db.collection("media_assets").document(media_id)
+        if not ref.get().exists:
+            return False
+        ref.delete()
+        return True
 
     # -------------------- USERS & ALLOWED AGENTS (RBAC) --------------------
 

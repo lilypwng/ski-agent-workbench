@@ -75,6 +75,9 @@ class BaseStore(Protocol):
     def list_products(self) -> list[dict[str, Any]]: ...
     def upsert_product(self, item: dict[str, Any]) -> dict[str, Any]: ...
     def delete_product(self, product_id: str) -> bool: ...
+    def list_media(self) -> list[dict[str, Any]]: ...
+    def upsert_media(self, item: dict[str, Any]) -> dict[str, Any]: ...
+    def delete_media(self, media_id: str) -> bool: ...
     def get_config(self) -> dict[str, Any]: ...
     def update_config(
         self,
@@ -136,6 +139,7 @@ class SQLiteStore:
                     validity TEXT DEFAULT '',
                     cover_suggestion TEXT DEFAULT '',
                     cover_image_url TEXT DEFAULT '',
+                    gallery_json TEXT DEFAULT '[]',
                     title TEXT NOT NULL,
                     body TEXT NOT NULL,
                     claimed_by TEXT DEFAULT '',
@@ -204,6 +208,17 @@ class SQLiteStore:
                     updated_at TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS media_assets (
+                    id TEXT PRIMARY KEY,
+                    resort TEXT DEFAULT '通用',
+                    source_type TEXT DEFAULT 'own_photo',
+                    title TEXT DEFAULT '',
+                    url TEXT NOT NULL,
+                    license_note TEXT DEFAULT '',
+                    uploaded_by TEXT DEFAULT '',
+                    created_at TEXT NOT NULL
+                );
+
                 CREATE TABLE IF NOT EXISTS app_config (
                     key TEXT PRIMARY KEY,
                     value_json TEXT NOT NULL,
@@ -211,6 +226,9 @@ class SQLiteStore:
                 );
                 """
             )
+            post_cols = {r["name"] for r in conn.execute("PRAGMA table_info(posts)").fetchall()}
+            if "gallery_json" not in post_cols:
+                conn.execute("ALTER TABLE posts ADD COLUMN gallery_json TEXT DEFAULT '[]'")
             prod_count = conn.execute("SELECT COUNT(*) AS c FROM products").fetchone()["c"]
             if prod_count == 0:
                 now_p = _utc_now()
@@ -294,8 +312,8 @@ class SQLiteStore:
             INSERT INTO posts (
                 id, platform, date, pass, tier, resort, category, product,
                 source_badge, filename, fetch_time, validity, cover_suggestion, cover_image_url,
-                title, body, claimed_by, claimed_at, metrics_json, created_at, updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                gallery_json, title, body, claimed_by, claimed_at, metrics_json, created_at, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET
                 platform=excluded.platform,
                 date=excluded.date,
@@ -310,6 +328,7 @@ class SQLiteStore:
                 validity=excluded.validity,
                 cover_suggestion=excluded.cover_suggestion,
                 cover_image_url=excluded.cover_image_url,
+                gallery_json=excluded.gallery_json,
                 title=excluded.title,
                 body=excluded.body,
                 claimed_by=excluded.claimed_by,
@@ -332,6 +351,7 @@ class SQLiteStore:
                 p.get("validity", "48小时"),
                 p.get("coverSuggestion", ""),
                 p.get("coverImageUrl", ""),
+                json.dumps(p.get("galleryUrls") if isinstance(p.get("galleryUrls"), list) else [], ensure_ascii=False),
                 p["title"],
                 p["body"],
                 p.get("claimedBy", ""),
@@ -359,6 +379,7 @@ class SQLiteStore:
             "validity": row["validity"],
             "coverSuggestion": row["cover_suggestion"],
             "coverImageUrl": row["cover_image_url"],
+            "galleryUrls": json.loads(row["gallery_json"] or "[]") if "gallery_json" in row.keys() else [],
             "title": row["title"],
             "body": row["body"],
             "claimedBy": row["claimed_by"] or "",
@@ -742,6 +763,70 @@ class SQLiteStore:
     def delete_product(self, product_id: str) -> bool:
         with self._lock, self._connect() as conn:
             cur = conn.execute("DELETE FROM products WHERE id=?", (product_id,))
+            conn.commit()
+            return cur.rowcount > 0
+
+    def list_media(self) -> list[dict[str, Any]]:
+        with self._lock, self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM media_assets ORDER BY created_at DESC"
+            ).fetchall()
+            return [
+                {
+                    "id": r["id"],
+                    "resort": r["resort"] or "通用",
+                    "sourceType": r["source_type"] or "own_photo",
+                    "title": r["title"] or "",
+                    "url": r["url"],
+                    "licenseNote": r["license_note"] or "",
+                    "uploadedBy": r["uploaded_by"] or "",
+                    "createdAt": r["created_at"],
+                }
+                for r in rows
+            ]
+
+    def upsert_media(self, item: dict[str, Any]) -> dict[str, Any]:
+        now = _utc_now()
+        mid = str(item.get("id") or "").strip() or f"media-{uuid.uuid4().hex[:10]}"
+        doc = {
+            "id": mid,
+            "resort": str(item.get("resort") or "通用").strip() or "通用",
+            "sourceType": str(item.get("sourceType") or "own_photo").strip() or "own_photo",
+            "title": str(item.get("title") or "").strip(),
+            "url": str(item.get("url") or "").strip(),
+            "licenseNote": str(item.get("licenseNote") or "").strip(),
+            "uploadedBy": str(item.get("uploadedBy") or "").strip(),
+            "createdAt": str(item.get("createdAt") or now),
+        }
+        with self._lock, self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO media_assets (id, resort, source_type, title, url, license_note, uploaded_by, created_at)
+                VALUES (?,?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET
+                    resort=excluded.resort,
+                    source_type=excluded.source_type,
+                    title=excluded.title,
+                    url=excluded.url,
+                    license_note=excluded.license_note
+                """,
+                (
+                    doc["id"],
+                    doc["resort"],
+                    doc["sourceType"],
+                    doc["title"],
+                    doc["url"],
+                    doc["licenseNote"],
+                    doc["uploadedBy"],
+                    doc["createdAt"],
+                ),
+            )
+            conn.commit()
+        return doc
+
+    def delete_media(self, media_id: str) -> bool:
+        with self._lock, self._connect() as conn:
+            cur = conn.execute("DELETE FROM media_assets WHERE id=?", (media_id,))
             conn.commit()
             return cur.rowcount > 0
 
@@ -1169,6 +1254,46 @@ class SupabaseStore:
             "/app_config?on_conflict=key",
             headers={"Prefer": "resolution=merge-duplicates,return=representation"},
             json={"key": "products_catalog", "value_json": new_items, "updated_at": _utc_now()},
+        )
+        return True
+
+    def list_media(self) -> list[dict[str, Any]]:
+        rows = self._req("GET", "/app_config?key=eq.media_library")
+        val = (rows[0].get("value_json") if rows else None)
+        return val if isinstance(val, list) else []
+
+    def upsert_media(self, item: dict[str, Any]) -> dict[str, Any]:
+        items = self.list_media()
+        mid = str(item.get("id") or "").strip() or f"media-{uuid.uuid4().hex[:10]}"
+        doc = {
+            "id": mid,
+            "resort": str(item.get("resort") or "通用").strip() or "通用",
+            "sourceType": str(item.get("sourceType") or "own_photo").strip() or "own_photo",
+            "title": str(item.get("title") or "").strip(),
+            "url": str(item.get("url") or "").strip(),
+            "licenseNote": str(item.get("licenseNote") or "").strip(),
+            "uploadedBy": str(item.get("uploadedBy") or "").strip(),
+            "createdAt": str(item.get("createdAt") or _utc_now()),
+        }
+        items = [doc] + [x for x in items if x.get("id") != mid]
+        self._req(
+            "POST",
+            "/app_config?on_conflict=key",
+            headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+            json={"key": "media_library", "value_json": items, "updated_at": _utc_now()},
+        )
+        return doc
+
+    def delete_media(self, media_id: str) -> bool:
+        items = self.list_media()
+        new_items = [x for x in items if x.get("id") != media_id]
+        if len(new_items) == len(items):
+            return False
+        self._req(
+            "POST",
+            "/app_config?on_conflict=key",
+            headers={"Prefer": "resolution=merge-duplicates,return=representation"},
+            json={"key": "media_library", "value_json": new_items, "updated_at": _utc_now()},
         )
         return True
 
