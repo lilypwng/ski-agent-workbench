@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>北美滑雪研究所｜运营与代理增长工作台 V4.0</title>
+  <title>北美滑雪研究所｜运营与代理增长工作台 V4.4</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -124,7 +124,7 @@
         <div class="truncate">
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 text-sm sm:text-base truncate">🏔️ 北美滑雪研究所｜运营与代理增长工作台</h1>
-            <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">V4.1 云端多人版</span>
+            <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">V4.4 云端多人版</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-slate-500">
             <span class="flex items-center gap-1">
@@ -625,16 +625,73 @@
       </div>
     </section>
 
-    <!-- ==================== TAB 4.5: 🖼️ 视觉素材库 (自有实拍 + AI雪景 + 免版权图 + 干货卡) ==================== -->
+    <!-- ==================== TAB 4.5: 🖼️ 视觉素材库 (INS无水印提取 + 自有实拍 + AI雪景 + 干货卡) ==================== -->
     <section id="view-media" class="hidden space-y-5">
+      <!-- WeChat-Mini-Program-Style INS Link Watermark-Free HD Image Extractor -->
+      <div class="bg-gradient-to-br from-rose-50/80 via-white to-pink-50/60 rounded-2xl border border-pink-200 p-4 sm:p-5 shadow-2xs space-y-3.5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">📸 INS 帖子链接一键提取无水印高清图（类微信小程序体验）</h2>
+              <span class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-pink-100 text-pink-800 border border-pink-200">支持单图 & 多图轮播 · 自动转存防跨域</span>
+            </div>
+            <p class="text-xs text-slate-600 mt-1">复制 Instagram 公开帖子的分享链接（或整段分享文案）粘贴到下方，自动抓取帖内无水印高清原图，支持<b>一键下载保存</b>或直接放入任意帖子的<b>「封面建议与副图自选区」</b>（绝不覆盖原有官网红框主图）。</p>
+          </div>
+          <button type="button" onclick="fillInsDemoLink()" class="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-xl bg-white hover:bg-pink-50 text-pink-700 border border-pink-200 text-xs font-semibold transition">
+            📋 填入实测雪场 INS 链接体验
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+          <div class="sm:col-span-5">
+            <label class="block text-xs font-medium text-slate-700 mb-1">粘贴 INS 分享链接 / 分享口令</label>
+            <input id="ins-parse-url" type="text" placeholder="粘贴如 https://www.instagram.com/p/xxxxx/?igsh=..." class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-pink-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-pink-400" />
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-700 mb-1">归属雪场标签</label>
+            <select id="ins-parse-resort" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl">
+              <option value="通用">通用 / 自动</option>
+              <option value="Whistler Blackcomb">Whistler Blackcomb</option>
+              <option value="Vail">Vail</option>
+              <option value="Park City">Park City</option>
+              <option value="Kirkwood">Kirkwood</option>
+              <option value="Heavenly">Heavenly</option>
+              <option value="Northstar">Northstar</option>
+              <option value="Breckenridge">Breckenridge</option>
+              <option value="Beaver Creek">Beaver Creek</option>
+              <option value="Stowe">Stowe</option>
+            </select>
+          </div>
+          <div class="sm:col-span-3">
+            <label class="block text-xs font-medium text-slate-700 mb-1">提取后同步挂入帖子副图区（可选）</label>
+            <select id="ins-parse-post" class="w-full px-2.5 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl">
+              <option value="">仅提取下载 + 存入素材库（暂不绑帖子）</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <button id="btn-ins-parse" type="button" onclick="runInsLinkParse()" class="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs sm:text-sm font-semibold shadow-xs transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i>
+              <span>一键提取高清图</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="text-[11px] text-slate-500 flex items-center gap-1.5">
+          <span>🛡️ 内部选图提示：抓取图片仅用于工作台每篇帖子的「封面建议与代理副图选取参考」，非直接商用；发布前请确认画面不含 Vail / Epic 官方 Logo。若云端机房 IP 偶发受限，也可用本地命令 <code class="px-1.5 py-0.5 bg-slate-100 rounded text-slate-700">python scripts/ins_parser.py "INS链接" --upload</code> 秒推上云。</span>
+        </div>
+
+        <!-- Extracted INS HD Images Result Tray -->
+        <div id="ins-parse-result" class="hidden pt-3 border-t border-pink-100 space-y-3"></div>
+      </div>
+
       <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-2xs space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2 flex-wrap">
-              <h2 class="text-base sm:text-lg font-bold text-slate-900">🖼️ 北美雪场视觉素材库（自有实拍 · AI 纪实雪景 · 免版权实拍 · 干货信息卡）</h2>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">🖼️ 北美雪场视觉素材库（自有实拍 · INS无水印参考 · AI雪景 · 干货信息卡）</h2>
               <span class="px-2 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">零官方 Logo · 支持手动批量传图</span>
             </div>
-            <p class="text-xs text-slate-500 mt-1">你可以在这里手动上传手机拍的真实雪场照片（支持一次多选），也可以管理 AI 纪实雪景、免版权实拍图与干货避坑卡；任意素材均可一键挂载到小红书帖子组成「多图套组」。</p>
+            <p class="text-xs text-slate-500 mt-1">你可以在这里手动上传手机拍的真实雪场照片（支持一次多选），或管理上方提取的 INS 无水印高清图、AI 纪实雪景与干货避坑卡；任意素材均可一键追加到小红书帖子的「副图自选区」。</p>
           </div>
         </div>
 
@@ -659,6 +716,7 @@
             <label class="block text-xs font-medium text-slate-600 mb-1">素材类型</label>
             <select id="media-up-type" class="w-full px-3 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-xl">
               <option value="own_photo">📱 自有手机实拍（优先推荐）</option>
+              <option value="ins_ref">📸 INS 无水印高清参考图</option>
               <option value="ai_scene">✨ AI 纪实雪景图（无 Logo）</option>
               <option value="stock_cc0">🌍 免版权商用实拍图</option>
               <option value="info_card">📋 干货避坑信息卡</option>
@@ -695,6 +753,7 @@
             <select id="media-filter-type" onchange="renderMediaTab()" class="px-3 py-1.5 text-xs bg-slate-50 border border-slate-200 rounded-xl">
               <option value="ALL">全部来源类型</option>
               <option value="own_photo">📱 自有手机实拍</option>
+              <option value="ins_ref">📸 INS 无水印参考图</option>
               <option value="ai_scene">✨ AI 纪实雪景</option>
               <option value="stock_cc0">🌍 免版权实拍图</option>
               <option value="info_card">📋 干货信息卡</option>
@@ -1249,6 +1308,10 @@
       onlineCount: 1,
       expandedBodies: new Set(),
       expandedMetas: new Set(),
+      openInsBars: new Set(),
+      selectedPostImgs: {}, // { [postId]: Set<url> }
+      knownPostImgs: {},    // { [postId]: Set<url> }
+      lastInsExtract: null,
       editingSopId: null,
       systemPrompt: '',
       defaultSystemPrompt: '',
@@ -1802,44 +1865,88 @@
               ` : ''}
 
               ${(() => {
-                const imgs = Array.from(new Set([p.coverImageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(Boolean)));
-                if (!p.coverSuggestion && !imgs.length) return '';
-                const imgLabels = ['图1 封面', '图2 比价', '图3 干货卡', '图4 实景'];
+                const candidates = getPostCandidateImages(p);
+                const selectedSet = getSelectedImgsForPost(p, candidates);
+                const selectedCount = candidates.filter(c => selectedSet.has(c.url)).length;
+                const isInsOpen = state.openInsBars.has(p.id);
+                if (!p.coverSuggestion && !candidates.length && platform !== 'xhs') return '';
                 return `
-                <div class="bg-xhs-50/50 border border-xhs-100 rounded-xl p-3 flex flex-col gap-2.5">
-                  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                    <div class="flex items-start gap-2.5 min-w-0 flex-1 overflow-x-auto pb-1">
-                      ${imgs.map((url, idx) => `
-                        <div class="shrink-0 flex flex-col items-center gap-1">
-                          <img src="${esc(url)}" onclick="openLightbox('${esc(url)}', '${esc((p.resort || 'img') + '_' + (p.date || '') + '_' + (idx + 1) + '.jpg')}')" class="w-20 h-[106px] rounded-xl object-cover border ${idx === 0 ? 'border-xhs-400 ring-1 ring-xhs-200' : 'border-slate-200'} shadow-2xs cursor-zoom-in bg-white" title="点击查看大图 / 手机长按保存" />
-                          <span class="text-[10px] ${idx === 0 ? 'text-xhs-700 font-semibold' : 'text-slate-400'}">${imgLabels[idx] || ('图' + (idx + 1))}</span>
-                        </div>
-                      `).join('')}
-                      <div class="text-xs text-slate-700 leading-relaxed space-y-1.5 min-w-[160px]">
-                        <div><span class="font-bold text-xhs-700">🖼️ ${platform === 'xhs' ? '配图套组 / 封面建议' : '配图建议'}：</span>${esc(p.coverSuggestion || '已附带高清 3:4 配图')}</div>
-                        ${imgs.length ? `<div class="text-[11px] text-emerald-700 font-medium">✅ 已挂载 ${imgs.length} 张配图（点击缩略图放大，支持一键逐张保存）</div>` : ''}
+                <div class="bg-gradient-to-br from-xhs-50/55 via-white to-slate-50/80 border border-xhs-100 rounded-2xl p-3.5 flex flex-col gap-3">
+                  <!-- 1. Cover Suggestion Banner -->
+                  <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2 pb-2.5 border-b border-xhs-100/80">
+                    <div class="text-xs text-slate-700 leading-relaxed space-y-1">
+                      <div>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-xhs-600 text-white text-[11px] font-bold mr-1.5">💡 封面建议</span>
+                        <span class="font-medium text-slate-800">${esc(p.coverSuggestion || '图1建议保留官网实时票价红框截图直击原价痛点，副图可由代理在下方自由勾选实景粉雪/INS参考图或干货避坑卡组合发送（零官方 Logo）')}</span>
+                      </div>
+                      <div class="text-[11px] text-slate-500">
+                        👇 <b>主图 + 副图自选区</b>：官网红框封面已固定保留在第 1 张，代理可根据自己的账号风格<b>主观勾选</b>想要发送的封面与副图，一键打包下载已选图片。
                       </div>
                     </div>
-                    <div class="flex sm:flex-col items-center sm:items-end gap-1.5 shrink-0">
-                      ${imgs.length > 1 ? `
-                        <button onclick="downloadPostGallery('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
-                          <i data-lucide="download" class="w-3 h-3"></i>
-                          <span>下载全部配图 (${imgs.length}张)</span>
+                    <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                      ${candidates.length ? `
+                        <button type="button" onclick="downloadSelectedPostImages('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
+                          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                          <span>下载已勾选 (${selectedCount}/${candidates.length}张)</span>
                         </button>
-                      ` : (imgs.length === 1 ? `
-                        <a href="${esc(imgs[0])}" download="${esc((p.resort || 'cover') + '_' + (p.date || '') + '.jpg')}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
-                          <i data-lucide="download" class="w-3 h-3"></i>
-                          <span>一键下载主图</span>
-                        </a>
-                      ` : '')}
-                      ${platform === 'xhs' ? `
-                        <button onclick="switchTab('media')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white hover:bg-alpine-50 text-alpine-700 border border-alpine-200 text-[11px] font-semibold transition">
-                          <i data-lucide="images" class="w-3 h-3"></i>
-                          <span>去素材库换图/加图</span>
+                        <button type="button" onclick="toggleSelectAllPostImages('${p.id}')" class="px-2 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-medium transition">
+                          ${selectedCount === candidates.length ? '清空勾选' : '全选配图'}
                         </button>
                       ` : ''}
+                      <button type="button" onclick="togglePostInsBar('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl ${isInsOpen ? 'bg-pink-600 text-white' : 'bg-pink-50 hover:bg-pink-100 text-pink-700 border border-pink-200'} text-[11px] font-semibold transition" title="粘贴 INS 帖子链接，自动提取无水印高清图放入本帖副图区">
+                        <span>📸 ${isInsOpen ? '收起INS抓图' : '粘贴INS加副图'}</span>
+                      </button>
+                      <label class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-white hover:bg-alpine-50 text-alpine-700 border border-alpine-200 text-[11px] font-semibold cursor-pointer transition" title="从手机或电脑上传副图到本帖（不会覆盖红框主图）">
+                        <span>+ 传副图</span>
+                        <input type="file" accept="image/*" multiple class="hidden" onchange="uploadSubImagesToPost(event, '${p.id}')" />
+                      </label>
                     </div>
                   </div>
+
+                  <!-- Inline INS Share-Link Extractor for This Post -->
+                  ${isInsOpen ? `
+                    <div class="bg-pink-50/80 border border-pink-200 rounded-xl p-2.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                      <input id="post-ins-input-${p.id}" type="text" placeholder="粘贴 INS 帖子分享链接（如 https://www.instagram.com/p/xxxxx/...），自动去水印抓入本帖副图区，绝不覆盖红框主图" class="flex-1 px-3 py-1.5 text-xs bg-white border border-pink-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-pink-400" />
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        <button id="post-ins-btn-${p.id}" type="button" onclick="extractInsToPost('${p.id}')" class="px-3 py-1.5 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-xs font-semibold shadow-2xs transition whitespace-nowrap">⚡ 提取无水印副图</button>
+                        <button type="button" onclick="switchTab('media')" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-600 border border-slate-200 text-[11px] font-medium whitespace-nowrap">去素材库选图</button>
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  <!-- 2. Selectable Main Cover + Sub-Images Strip -->
+                  ${candidates.length ? `
+                    <div class="flex items-start gap-2.5 overflow-x-auto pb-1">
+                      ${candidates.map((item, idx) => {
+                        const checked = selectedSet.has(item.url);
+                        const isPrimary = idx === 0 && item.url === p.coverImageUrl;
+                        const dlName = `${(p.resort || 'ski').replace(/\s+/g, '_')}_${p.date || ''}_${idx === 0 ? '主图' : ('副图' + idx)}.jpg`;
+                        return `
+                          <div class="shrink-0 w-28 sm:w-32 rounded-xl border ${checked ? (isPrimary ? 'border-xhs-500 ring-2 ring-xhs-200 bg-white' : 'border-emerald-500 ring-2 ring-emerald-100 bg-white') : 'border-slate-200 bg-slate-50/70 opacity-75'} overflow-hidden shadow-2xs transition flex flex-col">
+                            <div class="relative aspect-[3/4] bg-slate-100 overflow-hidden">
+                              <img src="${esc(item.url)}" loading="lazy" onclick="openLightbox('${esc(item.url)}', '${esc(dlName)}')" class="w-full h-full object-cover cursor-zoom-in" title="点击放大预览高清大图" />
+                              <button type="button" onclick="toggleSelectPostImg('${p.id}', '${esc(item.url)}')" class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold shadow-xs transition flex items-center gap-1 ${checked ? 'bg-emerald-600 text-white' : 'bg-white/90 text-slate-700 border border-slate-300 hover:bg-white'}">
+                                <span>${checked ? '✓ 已选' : '☐ 选用'}</span>
+                              </button>
+                              ${!isPrimary ? `
+                                <button type="button" onclick="removePostSubImage('${p.id}', '${esc(item.url)}')" class="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-slate-900/65 hover:bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center transition" title="从本帖副图区移除">✕</button>
+                              ` : `
+                                <span class="absolute top-1.5 right-1.5 px-1.5 py-0.5 rounded bg-xhs-600/90 text-white text-[9px] font-bold shadow-2xs">主图保留</span>
+                              `}
+                            </div>
+                            <div class="p-1.5 flex items-center justify-between gap-1 bg-white border-t border-slate-100">
+                              <span class="text-[10px] font-semibold ${isPrimary ? 'text-xhs-700' : 'text-slate-600'} truncate" title="${esc(item.label)}">${esc(item.label)}</span>
+                              <a href="${esc(item.url)}" download="${esc(dlName)}" class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold" title="单独保存这张图">⬇️保存</a>
+                            </div>
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : `
+                    <div class="text-xs text-slate-400 py-3 text-center bg-white/70 rounded-xl border border-dashed border-slate-200">
+                      暂未挂载图片，可点击右上角「📸 粘贴INS加副图」或「+ 传副图」添加候选配图
+                    </div>
+                  `}
                 </div>`;
               })()}
 
@@ -2747,34 +2854,348 @@
     };
 
     // =========================================================================
-    // 7.5 TAB 4.5: VISUAL MEDIA ASSET LIBRARY & MULTI-IMAGE GALLERY
+    // 7.5 TAB 4.5: VISUAL MEDIA ASSET LIBRARY, INS PARSER & SUB-IMAGE SELECTOR
     // =========================================================================
     const MEDIA_TYPE_LABELS = {
-      own_photo: { label: '📱 自有实拍', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-      ai_scene: { label: '✨ AI 纪实雪景', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-      stock_cc0: { label: '🌍 免版权实拍', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-      info_card: { label: '📋 干货信息卡', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-      redbox_cover: { label: '🔴 官网红框图', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+      own_photo: { label: '📱 自有实拍', short: '📱 实拍副图', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      ins_ref: { label: '📸 INS无水印参考', short: '📸 INS高清副图', cls: 'bg-pink-50 text-pink-700 border-pink-200' },
+      ai_scene: { label: '✨ AI 纪实雪景', short: '✨ 实景副图', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      stock_cc0: { label: '🌍 免版权实拍', short: '🌍 实拍副图', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+      info_card: { label: '📋 干货信息卡', short: '📋 干货避坑卡', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+      redbox_cover: { label: '🔴 官网红框图', short: '🔴 官网红框封面', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
     };
 
-    window.downloadPostGallery = (postId) => {
+    function getPostCandidateImages(p) {
+      if (!p) return [];
+      const itemMap = new Map();
+      const rawItems = Array.isArray(p.galleryItems) ? p.galleryItems : [];
+      rawItems.forEach(it => {
+        if (it && it.url && !itemMap.has(it.url)) {
+          itemMap.set(it.url, {
+            url: it.url,
+            label: it.label || MEDIA_TYPE_LABELS[it.sourceType]?.short || '',
+            sourceType: it.sourceType || ''
+          });
+        }
+      });
+      // Match against media library metadata if label is missing
+      const mediaByUrl = new Map((state.media || []).map(m => [m.url, m]));
+
+      const orderedUrls = [];
+      if (p.coverImageUrl) orderedUrls.push(p.coverImageUrl);
+      rawItems.forEach(it => { if (it && it.url && !orderedUrls.includes(it.url)) orderedUrls.push(it.url); });
+      (Array.isArray(p.galleryUrls) ? p.galleryUrls : []).forEach(u => {
+        if (u && !orderedUrls.includes(u)) orderedUrls.push(u);
+      });
+
+      return orderedUrls.map((url, idx) => {
+        const meta = itemMap.get(url) || {};
+        const lib = mediaByUrl.get(url);
+        const st = meta.sourceType || lib?.sourceType || (idx === 0 ? 'redbox_cover' : 'sub_image');
+        let label = meta.label;
+        if (!label) {
+          if (idx === 0 && url === p.coverImageUrl) label = '🔴 官网红框封面';
+          else if (MEDIA_TYPE_LABELS[st]?.short) label = MEDIA_TYPE_LABELS[st].short;
+          else if (url.includes('/ins-')) label = '📸 INS高清副图';
+          else label = `副图 ${idx}`;
+        }
+        return { url, label, sourceType: st };
+      });
+    }
+
+    function getSelectedImgsForPost(p, candidates) {
+      if (!state.selectedPostImgs[p.id]) {
+        state.selectedPostImgs[p.id] = new Set(candidates.map(c => c.url));
+        state.knownPostImgs[p.id] = new Set(candidates.map(c => c.url));
+        return state.selectedPostImgs[p.id];
+      }
+      const sel = state.selectedPostImgs[p.id];
+      const known = state.knownPostImgs[p.id] || new Set();
+      const validUrls = new Set(candidates.map(c => c.url));
+      // Auto-select newly appended sub-images while respecting manually unchecked existing images
+      candidates.forEach(c => {
+        if (!known.has(c.url)) {
+          sel.add(c.url);
+          known.add(c.url);
+        }
+      });
+      Array.from(sel).forEach(u => { if (!validUrls.has(u)) sel.delete(u); });
+      state.knownPostImgs[p.id] = known;
+      return sel;
+    }
+
+    window.toggleSelectPostImg = (postId, url) => {
       const p = state.posts.find(x => x.id === postId);
       if (!p) return;
-      const imgs = Array.from(new Set([p.coverImageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(Boolean)));
-      imgs.forEach((url, idx) => {
+      const candidates = getPostCandidateImages(p);
+      const sel = getSelectedImgsForPost(p, candidates);
+      if (sel.has(url)) sel.delete(url);
+      else sel.add(url);
+      renderAll();
+    };
+
+    window.toggleSelectAllPostImages = (postId) => {
+      const p = state.posts.find(x => x.id === postId);
+      if (!p) return;
+      const candidates = getPostCandidateImages(p);
+      const sel = getSelectedImgsForPost(p, candidates);
+      if (sel.size === candidates.length) {
+        sel.clear();
+      } else {
+        candidates.forEach(c => sel.add(c.url));
+      }
+      renderAll();
+    };
+
+    function triggerBatchBrowserDownload(urls, prefixName) {
+      urls.forEach((url, idx) => {
         setTimeout(() => {
           const a = document.createElement('a');
           a.href = url;
-          a.download = `${(p.resort || 'ski').replace(/\s+/g, '_')}_${p.date || ''}_图${idx + 1}.jpg`;
+          a.download = `${prefixName}_图${idx + 1}.jpg`;
           document.body.appendChild(a);
           a.click();
           a.remove();
         }, idx * 280);
       });
-      showToast(`⬇️ 正在逐张下载全部 ${imgs.length} 张配图...`);
+    }
+
+    window.downloadSelectedPostImages = (postId) => {
+      const p = state.posts.find(x => x.id === postId);
+      if (!p) return;
+      const candidates = getPostCandidateImages(p);
+      const sel = getSelectedImgsForPost(p, candidates);
+      const chosen = candidates.filter(c => sel.has(c.url)).map(c => c.url);
+      if (!chosen.length) {
+        showToast('⚠️ 请先勾选至少 1 张需要下载的主图或副图');
+        return;
+      }
+      const prefix = `${(p.resort || 'ski').replace(/\s+/g, '_')}_${p.date || 'selected'}`;
+      triggerBatchBrowserDownload(chosen, prefix);
+      showToast(`⬇️ 正在逐张保存你勾选的 ${chosen.length} 张配图...`);
+    };
+
+    window.downloadPostGallery = (postId) => window.downloadSelectedPostImages(postId);
+
+    window.togglePostInsBar = (postId) => {
+      if (state.openInsBars.has(postId)) state.openInsBars.delete(postId);
+      else state.openInsBars.add(postId);
+      renderAll();
+    };
+
+    window.extractInsToPost = async (postId) => {
+      const p = state.posts.find(x => x.id === postId);
+      const input = document.getElementById(`post-ins-input-${postId}`);
+      const btn = document.getElementById(`post-ins-btn-${postId}`);
+      const rawUrl = (input?.value || '').trim();
+      if (!rawUrl) {
+        showToast('⚠️ 请先粘贴 Instagram 帖子分享链接');
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 提取高清图中...'; }
+      try {
+        const res = await api('/api/media/parse-ins', {
+          method: 'POST',
+          body: JSON.stringify({
+            url: rawUrl,
+            resort: p?.resort || '通用',
+            postId,
+            attachToPost: true,
+            saveToLibrary: true
+          })
+        });
+        if (Array.isArray(res.savedMedia) && res.savedMedia.length) {
+          const newIds = new Set(res.savedMedia.map(m => m.id));
+          state.media = [...res.savedMedia, ...(state.media || []).filter(m => !newIds.has(m.id))];
+        }
+        if (res.updatedPost) {
+          const idx = state.posts.findIndex(x => x.id === postId);
+          if (idx >= 0) state.posts[idx] = res.updatedPost;
+        }
+        if (input) input.value = '';
+        renderAll();
+        showToast(`✅ 已从 INS 提取 ${res.count || 1} 张无水印高清图放入本帖副图区（原红框主图已保留）！`);
+      } catch (err) {
+        showToast(`提取失败：${err.message}`);
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '⚡ 提取无水印副图'; }
+      }
+    };
+
+    window.uploadSubImagesToPost = async (ev, postId) => {
+      const files = Array.from(ev.target.files || []);
+      const p = state.posts.find(x => x.id === postId);
+      if (!files.length || !p) return;
+      showToast(`⏳ 正在上传 ${files.length} 张副图到本帖...`);
+      let added = 0;
+      for (let i = 0; i < files.length; i++) {
+        const f = files[i];
+        const fd = new FormData();
+        fd.append('file', f);
+        const title = `${p.resort || '雪场'} 副图 ${f.name.replace(/\.[^.]+$/, '')}`;
+        const qs = new URLSearchParams({ resort: p.resort || '通用', sourceType: 'own_photo', title });
+        try {
+          const savedMedia = await api(`/api/media/upload?${qs.toString()}`, { method: 'POST', body: fd });
+          state.media = [savedMedia, ...(state.media || []).filter(x => x.id !== savedMedia.id)];
+          const updatedPost = await api(`/api/posts/${encodeURIComponent(postId)}/gallery`, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'add',
+              url: savedMedia.url,
+              label: '📱 实拍副图',
+              sourceType: 'own_photo'
+            })
+          });
+          const idx = state.posts.findIndex(x => x.id === postId);
+          if (idx >= 0) state.posts[idx] = updatedPost;
+          added++;
+        } catch (err) {
+          showToast(`上传 ${f.name} 失败：${err.message}`);
+        }
+      }
+      ev.target.value = '';
+      renderAll();
+      if (added) showToast(`✅ 已追加 ${added} 张副图到本帖自选区（官网红框主图未受影响）！`);
+    };
+
+    window.removePostSubImage = async (postId, url) => {
+      try {
+        const updated = await api(`/api/posts/${encodeURIComponent(postId)}/gallery`, {
+          method: 'POST',
+          body: JSON.stringify({ action: 'remove', url })
+        });
+        const idx = state.posts.findIndex(x => x.id === postId);
+        if (idx >= 0) state.posts[idx] = updated;
+        if (state.selectedPostImgs[postId]) state.selectedPostImgs[postId].delete(url);
+        renderAll();
+        showToast('🗑️ 已从本帖副图自选区移除该图片');
+      } catch (err) {
+        showToast(`移除失败：${err.message}`);
+      }
+    };
+
+    window.fillInsDemoLink = () => {
+      const el = document.getElementById('ins-parse-url');
+      if (el) {
+        el.value = 'https://www.instagram.com/p/BeBoa9VjSSB/';
+        el.focus();
+      }
+      showToast('📋 已填入实测雪场 INS 帖子链接，点击右侧「一键提取高清图」即可体验');
+    };
+
+    window.downloadLastInsExtracted = () => {
+      const list = state.lastInsExtract?.images || [];
+      if (!list.length) return;
+      const sc = state.lastInsExtract.shortcode || 'ins';
+      triggerBatchBrowserDownload(list.map(x => x.url), `INS_${sc}`);
+      showToast(`⬇️ 正在一键下载全部 ${list.length} 张无水印高清原图...`);
+    };
+
+    function renderInsExtractResult() {
+      const box = document.getElementById('ins-parse-result');
+      if (!box) return;
+      const res = state.lastInsExtract;
+      if (!res || !Array.isArray(res.images) || !res.images.length) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs font-semibold text-slate-800 flex items-center gap-2 flex-wrap">
+            <span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">✅ 提取成功 · 共 ${res.images.length} 张无水印高清图</span>
+            ${res.authorUsername ? `<span class="text-slate-600">来源账号：<b>@${esc(res.authorUsername)}</b></span>` : ''}
+            <span class="text-slate-400 font-mono text-[11px]">shortcode: ${esc(res.shortcode || '')}</span>
+          </div>
+          <button type="button" onclick="downloadLastInsExtracted()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition">
+            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+            <span>⬇️ 一键下载全部高清原图 (${res.images.length}张)</span>
+          </button>
+        </div>
+        ${res.caption ? `<div class="text-[11px] text-slate-500 bg-white/80 border border-slate-200/80 rounded-xl px-3 py-2 line-clamp-2">原帖文案参考：${esc(res.caption)}</div>` : ''}
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-3">
+          ${res.images.map((img, i) => {
+            const fname = `INS_${res.authorUsername || 'ski'}_${res.shortcode || ''}_${i + 1}.jpg`;
+            return `
+              <div class="bg-white rounded-xl border border-pink-200 overflow-hidden shadow-2xs flex flex-col">
+                <div class="relative aspect-[3/4] bg-slate-100 overflow-hidden">
+                  <img src="${esc(img.url)}" onclick="openLightbox('${esc(img.url)}', '${esc(fname)}')" class="w-full h-full object-cover cursor-zoom-in" />
+                  <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-semibold">第 ${i + 1} 张${img.width ? ` · ${img.width}px` : ''}</span>
+                </div>
+                <div class="p-2 flex items-center justify-between gap-1">
+                  <a href="${esc(img.url)}" download="${esc(fname)}" class="w-full text-center px-2 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-semibold transition">⬇️ 保存此图</a>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    window.runInsLinkParse = async () => {
+      const urlEl = document.getElementById('ins-parse-url');
+      const resort = document.getElementById('ins-parse-resort')?.value || '通用';
+      const postId = document.getElementById('ins-parse-post')?.value || '';
+      const btn = document.getElementById('btn-ins-parse');
+      const rawUrl = (urlEl?.value || '').trim();
+      if (!rawUrl) {
+        showToast('⚠️ 请先粘贴 Instagram 帖子的分享链接');
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳ 提取无水印原图中...</span>';
+      }
+      try {
+        const res = await api('/api/media/parse-ins', {
+          method: 'POST',
+          body: JSON.stringify({
+            url: rawUrl,
+            resort,
+            postId,
+            attachToPost: !!postId,
+            saveToLibrary: true
+          })
+        });
+        state.lastInsExtract = res;
+        if (Array.isArray(res.savedMedia) && res.savedMedia.length) {
+          const newIds = new Set(res.savedMedia.map(m => m.id));
+          state.media = [...res.savedMedia, ...(state.media || []).filter(m => !newIds.has(m.id))];
+        }
+        if (res.updatedPost) {
+          const idx = state.posts.findIndex(x => x.id === res.updatedPost.id);
+          if (idx >= 0) state.posts[idx] = res.updatedPost;
+        }
+        renderAll();
+        renderInsExtractResult();
+        lucide.createIcons();
+        showToast(postId
+          ? `✅ 已提取 ${res.count} 张无水印高清图，并同步放入所选帖子的【副图自选区】！`
+          : `✅ 成功提取 ${res.count} 张无水印高清图！可一键下载或挂载到任意帖子副图区`);
+      } catch (err) {
+        showToast(`提取失败：${err.message}`);
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="sparkles" class="w-4 h-4"></i><span>一键提取高清图</span>';
+          lucide.createIcons();
+        }
+      }
     };
 
     function renderMediaTab() {
+      // Populate target post selector in INS extractor card
+      const insPostSel = document.getElementById('ins-parse-post');
+      const xhsPosts = (state.posts || []).filter(p => p.platform === 'xhs').slice(0, 25);
+      if (insPostSel) {
+        const prev = insPostSel.value;
+        insPostSel.innerHTML = `<option value="">仅提取下载 + 存入素材库（暂不绑帖子）</option>` +
+          xhsPosts.map(p => `<option value="${esc(p.id)}">放入副图区：[${esc(p.date)}] ${esc((p.title || '').slice(0, 20))}</option>`).join('');
+        if (prev && Array.from(insPostSel.options).some(o => o.value === prev)) insPostSel.value = prev;
+      }
+      renderInsExtractResult();
+
       const resortFilter = document.getElementById('media-filter-resort')?.value || 'ALL';
       const typeFilter = document.getElementById('media-filter-type')?.value || 'ALL';
       const q = (document.getElementById('media-search')?.value || '').trim().toLowerCase();
@@ -2788,15 +3209,15 @@
       const grid = document.getElementById('media-grid');
       if (!grid) return;
       if (!list.length) {
-        grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl border border-dashed border-slate-200">暂无匹配素材，点击上方「选择照片批量上传」即可添加你自己的滑雪实拍图。</div>`;
+        grid.innerHTML = `<div class="col-span-full py-12 text-center text-slate-400 text-sm bg-slate-50 rounded-2xl border border-dashed border-slate-200">暂无匹配素材，可在上方粘贴 INS 帖子链接提取无水印高清图，或点击「选择照片批量上传」添加自有实拍图。</div>`;
         return;
       }
 
-      const xhsPosts = (state.posts || []).filter(p => p.platform === 'xhs').slice(0, 20);
       const postOpts = xhsPosts.map(p => `<option value="${esc(p.id)}">[${esc(p.date)}] ${esc((p.title || '').slice(0, 18))}</option>`).join('');
 
       grid.innerHTML = list.map(m => {
         const meta = MEDIA_TYPE_LABELS[m.sourceType] || { label: m.sourceType || '素材', cls: 'bg-slate-100 text-slate-600 border-slate-200' };
+        const safeTitle = (m.title || '素材').replace(/'/g, '');
         return `
           <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs flex flex-col">
             <div class="relative aspect-[3/4] bg-slate-100 overflow-hidden group">
@@ -2815,13 +3236,13 @@
                     <select id="attach-sel-${esc(m.id)}" class="flex-1 min-w-0 px-2 py-1 text-[11px] bg-slate-50 border border-slate-200 rounded-lg truncate">
                       ${postOpts}
                     </select>
-                    <button onclick="attachMediaToPost('${esc(m.id)}', false)" class="shrink-0 px-2 py-1 rounded-lg bg-alpine-50 hover:bg-alpine-100 text-alpine-700 border border-alpine-200 text-[11px] font-semibold" title="追加为帖子配图">加图</button>
-                    <button onclick="attachMediaToPost('${esc(m.id)}', true)" class="shrink-0 px-2 py-1 rounded-lg bg-xhs-50 hover:bg-xhs-100 text-xhs-700 border border-xhs-200 text-[11px] font-semibold" title="设为帖子图1主封面">设封面</button>
+                    <button onclick="attachMediaToPost('${esc(m.id)}', false)" class="shrink-0 px-2 py-1 rounded-lg bg-alpine-50 hover:bg-alpine-100 text-alpine-700 border border-alpine-200 text-[11px] font-semibold" title="追加到帖子副图自选区（保留原红框主封面）">+加副图</button>
+                    <button onclick="attachMediaToPost('${esc(m.id)}', true)" class="admin-only shrink-0 px-2 py-1 rounded-lg bg-xhs-50 hover:bg-xhs-100 text-xhs-700 border border-xhs-200 text-[11px] font-semibold" title="仅主理人：替换主封面">换主图</button>
                   </div>
                 ` : ''}
                 <div class="flex items-center justify-between gap-1.5">
-                  <a href="${esc(m.url)}" download="${esc((m.title || 'media') + '.jpg')}" class="flex-1 text-center px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium">下载原图</a>
-                  <button onclick="askDelete('media', '${esc(m.id)}', '确定删除素材「${esc((m.title || '').replace(/'/g, ''))}」吗？')" class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-medium">删除</button>
+                  <a href="${esc(m.url)}" download="${esc((m.title || 'media') + '.jpg')}" class="flex-1 text-center px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium">⬇️ 下载原图</a>
+                  <button onclick="requestDelete('media', '${esc(m.id)}', '${esc(safeTitle)}')" class="admin-only px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-medium">删除</button>
                 </div>
               </div>
             </div>
@@ -2866,25 +3287,35 @@
       if (!m || !sel || !sel.value) return;
       const p = state.posts.find(x => x.id === sel.value);
       if (!p) return;
-      const existingGallery = Array.from(new Set([p.coverImageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(Boolean)));
-      let newCover = p.coverImageUrl || '';
-      let newGallery = [...existingGallery];
-      if (asCover) {
-        newCover = m.url;
-        newGallery = [m.url, ...existingGallery.filter(u => u !== m.url)];
-      } else {
-        if (!newCover) newCover = m.url;
-        if (!newGallery.includes(m.url)) newGallery.push(m.url);
-      }
       try {
-        const updated = await api(`/api/posts/${encodeURIComponent(p.id)}`, {
-          method: 'PUT',
-          body: JSON.stringify({ ...p, coverImageUrl: newCover, galleryUrls: newGallery })
-        });
+        let updated;
+        if (!asCover) {
+          const label = MEDIA_TYPE_LABELS[m.sourceType]?.short || '📸 候选副图';
+          updated = await api(`/api/posts/${encodeURIComponent(p.id)}/gallery`, {
+            method: 'POST',
+            body: JSON.stringify({
+              action: 'add',
+              url: m.url,
+              label,
+              sourceType: m.sourceType || 'sub_image'
+            })
+          });
+        } else {
+          if (p.coverImageUrl && p.coverImageUrl !== m.url) {
+            if (!confirm('确定要用这张素材替换原有的【官网红框主图】吗？（原主图仍会保留在副图自选区，不建议轻易替换红框主图）')) return;
+          }
+          const existingGallery = Array.from(new Set([m.url, p.coverImageUrl, ...(Array.isArray(p.galleryUrls) ? p.galleryUrls : [])].filter(Boolean)));
+          updated = await api(`/api/posts/${encodeURIComponent(p.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({ ...p, coverImageUrl: m.url, galleryUrls: existingGallery })
+          });
+        }
         const idx = state.posts.findIndex(x => x.id === p.id);
         if (idx >= 0) state.posts[idx] = updated;
         renderAll();
-        showToast(asCover ? `✅ 已设为「${p.title.slice(0, 12)}」的图1主封面！` : `✅ 已追加到「${p.title.slice(0, 12)}」配图套组（共 ${newGallery.length} 张）！`);
+        showToast(asCover
+          ? `✅ 已更新「${p.title.slice(0, 12)}」的主图（原图已保留在副图区）！`
+          : `✅ 已放入「${p.title.slice(0, 12)}」的【副图自选区】（官网红框主图已保留）！`);
       } catch (err) {
         showToast(`挂载失败：${err.message}`);
       }

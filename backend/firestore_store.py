@@ -200,6 +200,34 @@ class FirestoreStore:
     @staticmethod
     def _normalize_post(p: dict[str, Any], now: str, existing: dict[str, Any] | None = None) -> dict[str, Any]:
         prev = existing or {}
+        cover_url = str(p.get("coverImageUrl", prev.get("coverImageUrl", "")) or "").strip()
+        raw_gallery = p.get("galleryUrls") if isinstance(p.get("galleryUrls"), list) else prev.get("galleryUrls", [])
+        raw_items = p.get("galleryItems") if isinstance(p.get("galleryItems"), list) else prev.get("galleryItems", [])
+
+        norm_items: list[dict[str, str]] = []
+        seen_item_urls: set[str] = set()
+        for it in (raw_items if isinstance(raw_items, list) else []):
+            if isinstance(it, dict) and str(it.get("url") or "").strip():
+                u = str(it["url"]).strip()
+                if u not in seen_item_urls:
+                    seen_item_urls.add(u)
+                    norm_items.append(
+                        {
+                            "url": u,
+                            "label": str(it.get("label") or "").strip()[:80],
+                            "sourceType": str(it.get("sourceType") or "").strip()[:40],
+                        }
+                    )
+
+        merged_urls: list[str] = []
+        for u in (
+            ([cover_url] if cover_url else [])
+            + [str(x).strip() for x in (raw_gallery if isinstance(raw_gallery, list) else []) if str(x).strip()]
+            + [x["url"] for x in norm_items]
+        ):
+            if u and u not in merged_urls:
+                merged_urls.append(u)
+
         return {
             "id": p["id"],
             "platform": p.get("platform", prev.get("platform", "xhs")),
@@ -214,8 +242,9 @@ class FirestoreStore:
             "fetchTime": p.get("fetchTime", prev.get("fetchTime", "")),
             "validity": p.get("validity", prev.get("validity", "48小时")),
             "coverSuggestion": p.get("coverSuggestion", prev.get("coverSuggestion", "")),
-            "coverImageUrl": p.get("coverImageUrl", prev.get("coverImageUrl", "")),
-            "galleryUrls": [str(u).strip() for u in (p.get("galleryUrls") if isinstance(p.get("galleryUrls"), list) else prev.get("galleryUrls", [])) if str(u).strip()],
+            "coverImageUrl": cover_url,
+            "galleryUrls": merged_urls[:20],
+            "galleryItems": norm_items[:20],
             "title": p.get("title", prev.get("title", "")),
             "body": p.get("body", prev.get("body", "")),
             "claimedBy": p.get("claimedBy", prev.get("claimedBy", "")) or "",

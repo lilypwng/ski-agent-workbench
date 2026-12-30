@@ -58,6 +58,8 @@
         "validity": { "type": "string", "maxLength": 64 },
         "coverSuggestion": { "type": "string", "maxLength": 1000 },
         "coverImageUrl": { "type": "string", "maxLength": 2048 },
+        "galleryUrls": { "type": "array" },
+        "galleryItems": { "type": "array" },
         "title": { "type": "string", "maxLength": 300 },
         "body": { "type": "string", "maxLength": 12000 },
         "claimedBy": { "type": "string", "maxLength": 100 },

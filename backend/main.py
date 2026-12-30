@@ -10,7 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from fastapi import Body, Depends, FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import Body, Depends, FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -32,13 +32,14 @@ from .compliance import inspect_text
 from .config import ASSETS_DIR, FIREBASE_CLIENT_CONFIG, UPLOAD_DIR, WEB_DIR
 from .db import store
 from .events import broker
+from .ins_parser import download_ins_image_bytes, parse_public_ins_post
 from .seed_data import SEED_PRODUCTS
 
 logger = logging.getLogger("ski_workbench")
 
 app = FastAPI(
     title="北美滑雪研究所｜多人在线工作台 API",
-    version="4.1.0",
+    version="4.4.0",
 )
 
 app.add_middleware(
@@ -154,7 +155,7 @@ def health_check() -> dict[str, Any]:
         "storage": store.mode,
         "authEnabled": is_auth_enabled(),
         "onlineCount": broker.online_count,
-        "version": "4.3",
+        "version": "4.4",
     }
 
 
@@ -468,7 +469,7 @@ async def batch_ingest_posts(
         resort = str(raw.get("resort") or "Epic").strip()
         category = str(raw.get("category") or "政策与票务").strip()
         post_date = str(raw.get("date") or today).strip()
-        post_obj = {
+        post_obj: dict[str, Any] = {
             "id": raw.get("id") or f"{platform}-auto-{uuid.uuid4().hex[:10]}",
             "platform": platform,
             "date": post_date,
@@ -482,14 +483,19 @@ async def batch_ingest_posts(
             "fetchTime": raw.get("fetchTime") or datetime.now().strftime("%Y-%m-%d %H:%M 自动推送"),
             "validity": raw.get("validity") or ("7天" if platform == "xianyu" else "48小时"),
             "coverSuggestion": raw.get("coverSuggestion", ""),
-            "coverImageUrl": cover_url,
             "title": title,
             "body": body,
-            "claimedBy": "",
-            "claimedByUid": "",
-            "claimedAt": "",
+            "claimedBy": raw.get("claimedBy", ""),
+            "claimedByUid": raw.get("claimedByUid", ""),
+            "claimedAt": raw.get("claimedAt", ""),
             "metrics": raw.get("metrics") or {},
         }
+        if cover_url or "coverImageUrl" in raw:
+            post_obj["coverImageUrl"] = cover_url
+        if isinstance(raw.get("galleryUrls"), list):
+            post_obj["galleryUrls"] = raw["galleryUrls"]
+        if isinstance(raw.get("galleryItems"), list):
+            post_obj["galleryItems"] = raw["galleryItems"]
         saved = store.upsert_post(post_obj)
         created.append(saved)
         compliance_reports.append({"id": saved["id"], "title": title, **chk})
@@ -767,6 +773,256 @@ async def upload_media_asset(
     )
     await broker.broadcast("media", "upsert", asset["id"])
     return asset
+
+
+def _append_subimages_to_post_record(
+    existing: dict[str, Any],
+    new_items: list[dict[str, str]],
+) -> dict[str, Any]:
+    """
+    Non-destructively append candidate sub-images to a post's gallery without overwriting
+    its primary official red-box coverImageUrl.
+    """
+    orig_cover = str(existing.get("coverImageUrl") or "").strip()
+    cur_items: list[dict[str, str]] = [
+        {
+            "url": str(it.get("url") or "").strip(),
+            "label": str(it.get("label") or "").strip(),
+            "sourceType": str(it.get("sourceType") or "").strip(),
+        }
+        for it in (existing.get("galleryItems") or [])
+        if isinstance(it, dict) and str(it.get("url") or "").strip()
+    ]
+    item_urls = {x["url"] for x in cur_items}
+
+    # Ensure primary red-box cover and any legacy galleryUrls are represented in galleryItems
+    if orig_cover and orig_cover not in item_urls:
+        cur_items.insert(
+            0,
+            {
+                "url": orig_cover,
+                "label": "🔴 官网红框主图",
+                "sourceType": "redbox_cover",
+            },
+        )
+        item_urls.add(orig_cover)
+
+    for idx_u, legacy_u in enumerate(existing.get("galleryUrls") or [], start=1):
+        u_clean = str(legacy_u or "").strip()
+        if u_clean and u_clean not in item_urls:
+            cur_items.append(
+                {
+                    "url": u_clean,
+                    "label": f"备选副图 #{idx_u}",
+                    "sourceType": "own_photo",
+                }
+            )
+            item_urls.add(u_clean)
+
+    for ni in new_items:
+        u_new = str(ni.get("url") or "").strip()
+        if u_new and u_new not in item_urls:
+            cur_items.append(
+                {
+                    "url": u_new,
+                    "label": str(ni.get("label") or "备选副图").strip(),
+                    "sourceType": str(ni.get("sourceType") or "ins_ref").strip(),
+                }
+            )
+            item_urls.add(u_new)
+
+    final_cover = orig_cover or (cur_items[0]["url"] if cur_items else "")
+    final_urls = [x["url"] for x in cur_items]
+    return store.upsert_post(
+        {
+            **existing,
+            "coverImageUrl": final_cover,
+            "galleryUrls": final_urls,
+            "galleryItems": cur_items,
+        }
+    )
+
+
+@app.post("/api/posts/{post_id}/gallery")
+async def mutate_post_gallery(
+    post_id: str,
+    payload: dict[str, Any] = Body(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    """
+    Allow any approved team member (admin or agent) to add/remove candidate sub-images
+    on a post's '封面建议与副图自选区' without overwriting the post's red-box cover or copy.
+    """
+    existing = store.get_post(post_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="帖子不存在")
+
+    updated_post = existing
+    action = str(payload.get("action") or "").strip().lower()
+    add_items_raw = list(payload.get("addItems") or []) if isinstance(payload.get("addItems"), list) else []
+    if action == "add" and str(payload.get("url") or "").strip():
+        add_items_raw.append(
+            {
+                "url": str(payload.get("url") or "").strip(),
+                "label": str(payload.get("label") or "备选副图").strip(),
+                "sourceType": str(payload.get("sourceType") or "own_photo").strip(),
+            }
+        )
+    if add_items_raw:
+        clean_adds = [
+            {
+                "url": str(x.get("url") or "").strip(),
+                "label": str(x.get("label") or "备选副图").strip(),
+                "sourceType": str(x.get("sourceType") or "own_photo").strip(),
+            }
+            for x in add_items_raw
+            if isinstance(x, dict) and str(x.get("url") or "").strip()
+        ]
+        if clean_adds:
+            updated_post = _append_subimages_to_post_record(updated_post, clean_adds)
+
+    remove_url = str(payload.get("removeUrl") or (payload.get("url") if action == "remove" else "") or "").strip()
+    if remove_url:
+        orig_cover = str(updated_post.get("coverImageUrl") or "").strip()
+        if remove_url == orig_cover and user.role != "admin":
+            raise HTTPException(status_code=403, detail="主封面仅主理人可移除或替换，代理可自由勾选/取消勾选发送")
+        rem_urls = [u for u in (updated_post.get("galleryUrls") or []) if u != remove_url]
+        rem_items = [
+            it
+            for it in (updated_post.get("galleryItems") or [])
+            if isinstance(it, dict) and it.get("url") != remove_url
+        ]
+        new_cover = orig_cover
+        if remove_url == orig_cover:
+            new_cover = rem_urls[0] if rem_urls else ""
+        updated_post = store.upsert_post(
+            {
+                **updated_post,
+                "coverImageUrl": new_cover,
+                "galleryUrls": rem_urls,
+                "galleryItems": rem_items,
+            }
+        )
+
+    if user.role == "admin":
+        if "setCoverUrl" in payload and str(payload.get("setCoverUrl") or "").strip():
+            new_cov = str(payload["setCoverUrl"]).strip()
+            updated_post = _append_subimages_to_post_record(
+                updated_post,
+                [{"url": new_cov, "label": "主封面", "sourceType": "own_photo"}],
+            )
+            reordered_urls = [new_cov] + [u for u in (updated_post.get("galleryUrls") or []) if u != new_cov]
+            updated_post = store.upsert_post({**updated_post, "coverImageUrl": new_cov, "galleryUrls": reordered_urls})
+        if "coverSuggestion" in payload:
+            updated_post = store.upsert_post(
+                {**updated_post, "coverSuggestion": str(payload.get("coverSuggestion") or "").strip()}
+            )
+
+    await broker.broadcast("posts", "upsert", post_id)
+    return updated_post
+
+
+@app.post("/api/media/parse-ins")
+async def parse_and_import_ins_link(
+    payload: dict[str, Any] = Body(...),
+    user: AuthUser = Depends(require_member),
+) -> dict[str, Any]:
+    """
+    WeChat-mini-program-style Instagram share-link HD image extractor:
+    Accepts any copied Instagram post share link/text, extracts watermark-free HD images
+    from Instagram's official public embed endpoint, persists them into /uploads/...,
+    registers them in the Media Library, and optionally appends them into a post's
+    '封面建议与副图选取区域' without touching its official red-box cover.
+    """
+    raw_url = str(payload.get("url") or "").strip()
+    resort = str(payload.get("resort") or "").strip() or "通用"
+    post_id = str(payload.get("postId") or "").strip()
+    attach_to_post = bool(payload.get("attachToPost", bool(post_id)))
+    save_to_library = bool(payload.get("saveToLibrary", True))
+
+    target_post = None
+    if post_id and attach_to_post:
+        target_post = store.get_post(post_id)
+        if not target_post:
+            raise HTTPException(status_code=404, detail="目标帖子不存在")
+        if resort == "通用" and target_post.get("resort"):
+            resort = str(target_post["resort"])
+
+    try:
+        parsed = await asyncio.to_thread(parse_public_ins_post, raw_url)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"解析 Instagram 公开链接失败: {exc}")
+
+    shortcode = parsed["shortcode"]
+    author = parsed.get("author") or "ins"
+    canonical_url = parsed["canonicalUrl"]
+    saved_assets: list[dict[str, Any]] = []
+    saved_images_meta: list[dict[str, Any]] = []
+    new_gallery_items: list[dict[str, str]] = []
+
+    for img_info in parsed["images"]:
+        idx = img_info["index"]
+        try:
+            raw_bytes, ext = await asyncio.to_thread(download_ins_image_bytes, img_info["remoteUrl"])
+            up = store.save_upload(raw_bytes, ext=ext, prefix="ins", uploaded_by_uid=user.uid)
+        except Exception as exc:
+            logger.warning("Failed to download/persist INS image #%s (%s): %s", idx, shortcode, exc)
+            continue
+
+        label_tag = f"📸 INS高清副图 @{author}" if parsed["imageCount"] == 1 else f"📸 INS高清副图 #{idx} (@{author})"
+        asset_doc = {
+            "resort": resort,
+            "sourceType": "ins_ref",
+            "title": f"INS无水印图 @{author} #{idx} ({shortcode})",
+            "url": up["url"],
+            "licenseNote": f"INS链接提取 ({canonical_url}) · 仅供封面建议与副图选图参考，发帖请确认无Vail/Epic官方Logo",
+            "uploadedBy": user.display_name or user.email or "INS链接提取",
+        }
+        if save_to_library:
+            asset_doc = store.upsert_media(asset_doc)
+        saved_assets.append(asset_doc)
+        saved_images_meta.append(
+            {
+                "index": idx,
+                "url": up["url"],
+                "width": img_info.get("width") or 1080,
+                "height": img_info.get("height") or 0,
+            }
+        )
+        new_gallery_items.append(
+            {
+                "url": up["url"],
+                "label": label_tag,
+                "sourceType": "ins_ref",
+            }
+        )
+
+    if not saved_assets:
+        raise HTTPException(status_code=502, detail="已识别 INS 帖子，但下载高清原图失败，请稍后重试或直接在本地使用 scripts/ins_parser.py")
+
+    if save_to_library:
+        await broker.broadcast("media", "batch_upsert", ",".join(str(a.get("id") or "") for a in saved_assets))
+
+    updated_post = None
+    if target_post and attach_to_post and new_gallery_items:
+        updated_post = _append_subimages_to_post_record(target_post, new_gallery_items)
+        await broker.broadcast("posts", "upsert", target_post["id"])
+
+    return {
+        "shortcode": shortcode,
+        "canonicalUrl": canonical_url,
+        "author": author,
+        "authorUsername": author,
+        "caption": parsed.get("caption", ""),
+        "count": len(saved_assets),
+        "images": saved_images_meta,
+        "assets": saved_assets,
+        "savedMedia": saved_assets,
+        "post": updated_post,
+        "updatedPost": updated_post,
+    }
 
 
 @app.delete("/api/media/{media_id}")

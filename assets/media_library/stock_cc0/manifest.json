@@ -1,0 +1,47 @@
+[
+  {
+    "file": "tahoe_commons_1.jpg",
+    "resort": "Heavenly",
+    "slug": "tahoe",
+    "source": "Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2003_-_Lake_Tahoe11.jpg",
+    "origTitle": "2003 - Lake Tahoe11.jpg"
+  },
+  {
+    "file": "tahoe_commons_2.jpg",
+    "resort": "Heavenly",
+    "slug": "tahoe",
+    "source": "Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2003_-_Lake_Tahoe9.jpg",
+    "origTitle": "2003 - Lake Tahoe9.jpg"
+  },
+  {
+    "file": "park-city_commons_1.jpg",
+    "resort": "Park City",
+    "slug": "park-city",
+    "source": "Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Misty_Sunset_over_Wasatch_Mountains,_U.S._Route_6,_Santaquin,_Utah.jpg",
+    "origTitle": "Misty Sunset over Wasatch Mountains, U.S. Route 6, Santaquin, Utah.jpg"
+  },
+  {
+    "file": "park-city_commons_2.jpg",
+    "resort": "Park City",
+    "slug": "park-city",
+    "source": "Wikimedia Commons",
+    "license": "CC BY-SA 2.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Misty_Sunset_over_Wasatch_Mountains,_U.S._Route_6,_Santaquin,_Utah_2.jpg",
+    "origTitle": "Misty Sunset over Wasatch Mountains, U.S. Route 6, Santaquin, Utah 2.jpg"
+  },
+  {
+    "file": "stowe_commons_1.jpg",
+    "resort": "Stowe",
+    "slug": "stowe",
+    "source": "Wikimedia Commons",
+    "license": "CC BY-SA 4.0",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Killington_Ski_Lift.jpg",
+    "origTitle": "Killington Ski Lift.jpg"
+  }
+]

@@ -140,6 +140,7 @@ class SQLiteStore:
                     cover_suggestion TEXT DEFAULT '',
                     cover_image_url TEXT DEFAULT '',
                     gallery_json TEXT DEFAULT '[]',
+                    gallery_items_json TEXT DEFAULT '[]',
                     title TEXT NOT NULL,
                     body TEXT NOT NULL,
                     claimed_by TEXT DEFAULT '',
@@ -229,6 +230,8 @@ class SQLiteStore:
             post_cols = {r["name"] for r in conn.execute("PRAGMA table_info(posts)").fetchall()}
             if "gallery_json" not in post_cols:
                 conn.execute("ALTER TABLE posts ADD COLUMN gallery_json TEXT DEFAULT '[]'")
+            if "gallery_items_json" not in post_cols:
+                conn.execute("ALTER TABLE posts ADD COLUMN gallery_items_json TEXT DEFAULT '[]'")
             prod_count = conn.execute("SELECT COUNT(*) AS c FROM products").fetchone()["c"]
             if prod_count == 0:
                 now_p = _utc_now()
@@ -307,13 +310,41 @@ class SQLiteStore:
                 conn.commit()
 
     def _insert_post_row(self, conn: sqlite3.Connection, p: dict[str, Any], now: str) -> None:
+        prev_row = conn.execute("SELECT cover_image_url, gallery_json, gallery_items_json, created_at FROM posts WHERE id=?", (p["id"],)).fetchone()
+        prev_cover = (prev_row["cover_image_url"] or "") if prev_row else ""
+        prev_gallery = json.loads(prev_row["gallery_json"] or "[]") if prev_row and prev_row["gallery_json"] else []
+        prev_items = json.loads(prev_row["gallery_items_json"] or "[]") if prev_row and prev_row["gallery_items_json"] else []
+        created_at = (prev_row["created_at"] or now) if prev_row else now
+
+        cover_url = p["coverImageUrl"] if "coverImageUrl" in p else prev_cover
+        raw_gallery = p["galleryUrls"] if isinstance(p.get("galleryUrls"), list) else prev_gallery
+        raw_items = p["galleryItems"] if isinstance(p.get("galleryItems"), list) else prev_items
+
+        norm_items: list[dict[str, str]] = []
+        seen_item_urls: set[str] = set()
+        for it in raw_items:
+            if isinstance(it, dict) and str(it.get("url") or "").strip():
+                u = str(it["url"]).strip()
+                if u not in seen_item_urls:
+                    seen_item_urls.add(u)
+                    norm_items.append({
+                        "url": u,
+                        "label": str(it.get("label") or "").strip(),
+                        "sourceType": str(it.get("sourceType") or "").strip(),
+                    })
+
+        merged_urls: list[str] = []
+        for u in ([cover_url] if cover_url else []) + [str(x).strip() for x in raw_gallery if str(x).strip()] + [x["url"] for x in norm_items]:
+            if u and u not in merged_urls:
+                merged_urls.append(u)
+
         conn.execute(
             """
             INSERT INTO posts (
                 id, platform, date, pass, tier, resort, category, product,
                 source_badge, filename, fetch_time, validity, cover_suggestion, cover_image_url,
-                gallery_json, title, body, claimed_by, claimed_at, metrics_json, created_at, updated_at
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+                gallery_json, gallery_items_json, title, body, claimed_by, claimed_at, metrics_json, created_at, updated_at
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET
                 platform=excluded.platform,
                 date=excluded.date,
@@ -329,6 +360,7 @@ class SQLiteStore:
                 cover_suggestion=excluded.cover_suggestion,
                 cover_image_url=excluded.cover_image_url,
                 gallery_json=excluded.gallery_json,
+                gallery_items_json=excluded.gallery_items_json,
                 title=excluded.title,
                 body=excluded.body,
                 claimed_by=excluded.claimed_by,
@@ -350,20 +382,22 @@ class SQLiteStore:
                 p.get("fetchTime", ""),
                 p.get("validity", "48小时"),
                 p.get("coverSuggestion", ""),
-                p.get("coverImageUrl", ""),
-                json.dumps(p.get("galleryUrls") if isinstance(p.get("galleryUrls"), list) else [], ensure_ascii=False),
+                cover_url,
+                json.dumps(merged_urls, ensure_ascii=False),
+                json.dumps(norm_items[:20], ensure_ascii=False),
                 p["title"],
                 p["body"],
                 p.get("claimedBy", ""),
                 p.get("claimedAt", ""),
                 json.dumps(p.get("metrics") or {}, ensure_ascii=False),
-                now,
+                created_at,
                 now,
             ),
         )
 
     @staticmethod
     def _row_to_post(row: sqlite3.Row) -> dict[str, Any]:
+        keys = row.keys()
         return {
             "id": row["id"],
             "platform": row["platform"],
@@ -379,7 +413,8 @@ class SQLiteStore:
             "validity": row["validity"],
             "coverSuggestion": row["cover_suggestion"],
             "coverImageUrl": row["cover_image_url"],
-            "galleryUrls": json.loads(row["gallery_json"] or "[]") if "gallery_json" in row.keys() else [],
+            "galleryUrls": json.loads(row["gallery_json"] or "[]") if "gallery_json" in keys else [],
+            "galleryItems": json.loads(row["gallery_items_json"] or "[]") if "gallery_items_json" in keys else [],
             "title": row["title"],
             "body": row["body"],
             "claimedBy": row["claimed_by"] or "",
@@ -926,16 +961,23 @@ class SQLiteStore:
     def save_upload(
         self, binary: bytes, ext: str = ".png", prefix: str = "img", uploaded_by_uid: str = ""
     ) -> dict[str, str]:
-        filename = f"{prefix}-{uuid.uuid4().hex[:12]}{ext}"
+        import mimetypes
+
+        clean_ext = ext if ext.startswith(".") else f".{ext}"
+        filename = f"{prefix}-{uuid.uuid4().hex[:12]}{clean_ext.lower()}"
         UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
         (UPLOAD_DIR / filename).write_bytes(binary)
-        return {"url": f"/uploads/{filename}", "filename": filename, "mimeType": "image/png"}
+        mime, _ = mimetypes.guess_type(filename)
+        return {"url": f"/uploads/{filename}", "filename": filename, "mimeType": mime or "image/jpeg"}
 
     def get_upload(self, filename: str) -> tuple[bytes, str] | None:
+        import mimetypes
+
         path = UPLOAD_DIR / filename
         if not path.exists() or not path.is_file():
             return None
-        return path.read_bytes(), "image/png"
+        mime, _ = mimetypes.guess_type(str(path))
+        return path.read_bytes(), (mime or "image/jpeg")
 
     def get_allowed_agent(self, email: str) -> dict[str, Any] | None:
         return None

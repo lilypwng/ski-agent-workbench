@@ -3,9 +3,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-import firebase_admin
 from fastapi import Depends, Header, HTTPException, Query
-from firebase_admin import auth as fb_auth
+
+try:
+    import firebase_admin
+    from firebase_admin import auth as fb_auth
+except ImportError:  # pragma: no cover - optional when AUTH_DISABLED=1 locally
+    firebase_admin = None  # type: ignore[assignment]
+    fb_auth = None  # type: ignore[assignment]
 
 from .config import ADMIN_EMAIL, AUTH_DISABLED, FIREBASE_PROJECT_ID
 from .db import store
@@ -17,6 +22,8 @@ def _ensure_firebase_app() -> None:
     global _fb_initialized
     if _fb_initialized:
         return
+    if firebase_admin is None:
+        raise RuntimeError("firebase-admin package is not installed")
     if not firebase_admin._apps:
         opts = {"projectId": FIREBASE_PROJECT_ID} if FIREBASE_PROJECT_ID else None
         firebase_admin.initialize_app(options=opts)

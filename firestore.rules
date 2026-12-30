@@ -101,7 +101,7 @@ service cloud.firestore {
         && data.keys().hasOnly([
           'id', 'platform', 'date', 'pass', 'tier', 'resort', 'category', 'product',
           'sourceBadge', 'filename', 'fetchTime', 'validity', 'coverSuggestion',
-          'coverImageUrl', 'title', 'body', 'claimedBy', 'claimedByUid', 'claimedAt',
+          'coverImageUrl', 'galleryUrls', 'galleryItems', 'title', 'body', 'claimedBy', 'claimedByUid', 'claimedAt',
           'metrics', 'createdAt', 'updatedAt'
         ])
         && data.id is string && data.id.size() >= 1 && data.id.size() <= 128
@@ -118,6 +118,8 @@ service cloud.firestore {
         && (!('validity' in data) || isValidShortStr(data.validity, 64))
         && (!('coverSuggestion' in data) || isValidShortStr(data.coverSuggestion, 1000))
         && (!('coverImageUrl' in data) || isValidShortStr(data.coverImageUrl, 2048))
+        && (!('galleryUrls' in data) || (data.galleryUrls is list && data.galleryUrls.size() <= 20))
+        && (!('galleryItems' in data) || (data.galleryItems is list && data.galleryItems.size() <= 20))
         && data.title is string && data.title.size() >= 1 && data.title.size() <= 300
         && data.body is string && data.body.size() >= 1 && data.body.size() <= 12000
         && (!('claimedBy' in data) || isValidShortStr(data.claimedBy, 100))
