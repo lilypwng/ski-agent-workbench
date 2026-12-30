@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -30,6 +31,31 @@ logging.basicConfig(
     handlers=[logging.StreamHandler(sys.stdout)],
 )
 logger = logging.getLogger("daily_auto_pipeline")
+
+
+def _configure_stdio_utf8() -> None:
+    """Prevent Windows GBK codepage errors when logging Chinese text or emojis in background sidecars."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+def _load_dotenv_vars() -> dict[str, str]:
+    """Load KEY=VALUE pairs from workspace .env so background sidecar runs work without shell env setup."""
+    env_path = BASE_DIR / ".env"
+    vals: dict[str, str] = {}
+    if env_path.exists():
+        for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            vals[k.strip()] = v.strip().strip('"').strip("'")
+    return vals
 
 
 def _auto_attach_redbox_covers(
@@ -94,18 +120,21 @@ def _auto_attach_redbox_covers(
 
 
 def main() -> int:
+    _configure_stdio_utf8()
+    dotenv_vals = _load_dotenv_vars()
+
     parser = argparse.ArgumentParser(
         description="北美滑雪研究所｜每日全自动 4 步流水线：抓实时雪况 -> 生成运营与获客简报 -> 生成合规帖子 -> 官网自动截屏合成红框封面"
     )
     parser.add_argument(
         "--api-base",
-        default=os.environ.get("WORKBENCH_URL", "https://ski-workbench.cloud.run"),
+        default=os.environ.get("WORKBENCH_URL") or dotenv_vals.get("WORKBENCH_URL") or "https://ski-workbench.cloud.run",
         help="线上工作台地址（例如 https://ski-workbench.cloud.run）",
     )
     parser.add_argument(
         "--token",
-        default=os.environ.get("WORKBENCH_INGEST_TOKEN", ""),
-        help="云端工作台 X-Ingest-Token（来自「⚙️ API配置」）",
+        default=os.environ.get("WORKBENCH_INGEST_TOKEN") or dotenv_vals.get("WORKBENCH_INGEST_TOKEN") or "",
+        help="云端工作台 X-Ingest-Token（来自「⚙️ API配置」或本地 .env）",
     )
     parser.add_argument(
         "--force",
@@ -140,35 +169,69 @@ def main() -> int:
     intel_item = push_intel_to_workbench(payload, api_base=api_base, token=token)
 
     with httpx.Client(timeout=180.0, trust_env=False) as client:
-        # 3. Search past-24h web dynamics & generate Daily Operations & Acquisition Briefing
+        # 3. Search past-24h web dynamics & generate Daily Operations & Acquisition Briefing (with retry on transient 502/503/429)
         logger.info("步骤 3/4：检索过去 24 小时雪场与小红书动态，生成《每日运营与获客简报》...")
-        brief_resp = client.post(
-            f"{api_base}/api/ingest/daily-briefing",
-            json={"date": payload["date"], "force": args.force},
-            headers=headers,
-        )
-        if brief_resp.status_code >= 400 and "API key" in brief_resp.text:
-            logger.warning(
-                "实时雪况已入库，但工作台尚未配置有效的 Gemini API Key (%s)，请先在「⚙️ API配置」填入有效的 AIza... 密钥。",
-                brief_resp.text[:200],
+        brief_resp: httpx.Response | None = None
+        for attempt in range(1, 4):
+            brief_resp = client.post(
+                f"{api_base}/api/ingest/daily-briefing",
+                json={"date": payload["date"], "force": args.force},
+                headers=headers,
             )
-            return 1
+            if brief_resp.status_code < 400:
+                break
+            if "API key" in brief_resp.text:
+                logger.warning(
+                    "实时雪况已入库，但工作台尚未配置有效的 Gemini API Key (%s)，请先在「⚙️ API配置」填入有效的 AIza... 密钥。",
+                    brief_resp.text[:200],
+                )
+                return 1
+            if brief_resp.status_code in {429, 502, 503, 504} and attempt < 3:
+                wait_sec = 15 * attempt
+                logger.warning(
+                    "运营简报生成遇到上游临时繁忙 (HTTP %d)，%d 秒后进行第 %d/3 次重试...",
+                    brief_resp.status_code,
+                    wait_sec,
+                    attempt + 1,
+                )
+                time.sleep(wait_sec)
+                continue
+            break
+
+        assert brief_resp is not None
         if brief_resp.status_code >= 400:
             logger.warning("生成运营简报返回 %d: %s", brief_resp.status_code, brief_resp.text[:240])
             brief_data: dict[str, object] = {"error": brief_resp.text[:240]}
         else:
             logger.info("《每日运营与获客简报》已入库！")
             brief_data = brief_resp.json()
+            brief_obj = brief_data.get("briefing") if isinstance(brief_data, dict) else None
+            if isinstance(brief_obj, dict) and brief_obj.get("resortsText"):
+                out_dir = BASE_DIR / "data" / "intel" / str(payload["date"])
+                out_dir.mkdir(parents=True, exist_ok=True)
+                md_path = out_dir / "daily_briefing.md"
+                md_body = (
+                    f"# {brief_obj.get('summary', '每日纯雪票运营与获客简报')}\n\n"
+                    f"- 采集时间：{brief_obj.get('fetchTime', '')}\n"
+                    f"- 云端同步：{api_base}\n\n"
+                    f"{brief_obj.get('resortsText', '')}\n"
+                )
+                md_path.write_text(md_body, encoding="utf-8")
+                logger.info("简报已同步归档至本地：%s", md_path)
 
         if args.briefing_only:
+            briefing_id = (brief_data.get("briefing") or {}).get("id") if isinstance(brief_data, dict) else None
             out = {
                 "mode": "briefing_only",
                 "date": payload["date"],
                 "intelId": intel_item["id"],
-                "briefingId": (brief_data.get("briefing") or {}).get("id") if isinstance(brief_data, dict) else None,
+                "briefingId": briefing_id,
             }
-            logger.info("已按 --briefing-only 完成每日雪况与获客简报更新（帖子将由 Antigravity 模型精撰直推）。")
             print(json.dumps(out, ensure_ascii=False, indent=2))
+            if not briefing_id:
+                logger.error("实时雪况已入库，但《每日运营与获客简报》连续 3 次重试后仍未生成。")
+                return 1
+            logger.info("已按 --briefing-only 完成每日雪况与获客简报更新（帖子将由 Antigravity 模型精撰直推）。")
             return 0
 
         # 4. Generate compliant Xiaohongshu + Xianyu posts grounded in snow intel + briefing
