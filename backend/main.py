@@ -155,7 +155,7 @@ def health_check() -> dict[str, Any]:
         "storage": store.mode,
         "authEnabled": is_auth_enabled(),
         "onlineCount": broker.online_count,
-        "version": "4.4",
+        "version": "4.4.1",
     }
 
 

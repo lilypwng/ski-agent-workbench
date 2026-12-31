@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>北美滑雪研究所｜运营与代理增长工作台 V4.4</title>
+  <title>北美滑雪研究所｜运营与代理增长工作台 V4.4.1</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -124,7 +124,7 @@
         <div class="truncate">
           <div class="flex items-center gap-1.5">
             <h1 class="font-bold text-slate-900 text-sm sm:text-base truncate">🏔️ 北美滑雪研究所｜运营与代理增长工作台</h1>
-            <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">V4.4 云端多人版</span>
+            <span class="hidden sm:inline-flex px-1.5 py-0.5 text-[10px] font-semibold rounded bg-alpine-50 text-alpine-700 border border-alpine-200">V4.4.1 云端多人版</span>
           </div>
           <div class="flex items-center gap-2 text-[11px] text-slate-500">
             <span class="flex items-center gap-1">
@@ -3047,26 +3047,29 @@
       // App in-app browsers (WeChat / XHS etc.): file sharing & downloads are unreliable -> long-press sheet
       if (IS_INAPP) { openAlbumSaveModal(list, null); return; }
 
-      // iOS (Safari / Chrome): system share sheet offers 「存储图像 / Save Image」 straight into Photos
-      if (IS_IOS && navigator.canShare) {
-        showToast('⏳ 正在准备高清原图…');
-        let files = null;
-        try {
-          files = await Promise.all(list.map((u, i) => urlToImageFile(u, list.length > 1 ? `${baseName}_${i + 1}` : baseName)));
-        } catch (err) {
-          openAlbumSaveModal(list, null);
-          return;
-        }
-        if (navigator.canShare({ files })) {
+      // iOS (Safari / Chrome): NEVER fall through to <a download> (which triggers Google Drive / Files);
+      // always use iOS native Share Sheet ("存储图像" -> Photos) or the long-press album sheet.
+      if (IS_IOS) {
+        if (navigator.canShare) {
+          showToast('⏳ 正在准备高清原图…');
+          let files = null;
           try {
-            await navigator.share({ files });
-            showToast('✅ 在弹出菜单中选择「存储图像」即存入相册');
+            files = await Promise.all(list.map((u, i) => urlToImageFile(u, list.length > 1 ? `${baseName}_${i + 1}` : baseName)));
           } catch (err) {
-            if (err && err.name === 'AbortError') return;
-            // Usually NotAllowedError (tap gesture expired while fetching): ask for one more tap
-            openAlbumSaveModal(list, files);
+            openAlbumSaveModal(list, null);
+            return;
           }
-          return;
+          if (navigator.canShare({ files })) {
+            try {
+              await navigator.share({ files });
+              showToast('✅ 在弹出菜单中选择「存储图像」即存入相册');
+            } catch (err) {
+              if (err && err.name === 'AbortError') return;
+              // Usually NotAllowedError (tap gesture expired while fetching): ask for one more tap
+              openAlbumSaveModal(list, files);
+            }
+            return;
+          }
         }
         openAlbumSaveModal(list, null);
         return;
