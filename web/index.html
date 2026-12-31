@@ -1239,15 +1239,28 @@
 
   <!-- ==================== MODAL: IMAGE LIGHTBOX ==================== -->
   <div id="lightbox-modal" onclick="closeModal('lightbox-modal')" class="fixed inset-0 z-[75] hidden bg-slate-900/85 backdrop-blur-xs flex flex-col items-center justify-center p-4 gap-3 cursor-zoom-out">
-    <img id="lightbox-img" src="" alt="主图预览" onclick="event.stopPropagation()" class="max-w-full max-h-[82vh] rounded-2xl shadow-2xl border border-white/20 cursor-default" />
+    <img id="lightbox-img" src="" alt="主图预览" onclick="event.stopPropagation()" style="-webkit-touch-callout: default;" class="max-w-full max-h-[82vh] rounded-2xl shadow-2xl border border-white/20 cursor-default" />
     <div onclick="event.stopPropagation()" class="flex items-center gap-2.5 cursor-default">
-      <a id="lightbox-download" href="#" download="cover.png" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs font-semibold shadow-md transition">
+      <button id="lightbox-download" type="button" onclick="saveLightboxImage()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-xs font-semibold shadow-md transition">
         <i data-lucide="download" class="w-4 h-4"></i>
-        <span>⬇️ 一键下载高清主图</span>
-      </a>
+        <span>📲 保存到相册</span>
+      </button>
       <button onclick="closeModal('lightbox-modal')" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-medium transition">关闭</button>
     </div>
-    <p class="text-[11px] text-white/70">手机端长按上方图片即可直接保存到相册</p>
+    <p class="text-[11px] text-white/70">手机端也可以长按上方图片 →「存储到照片 / 保存图片」直接存入相册</p>
+  </div>
+
+  <!-- ==================== MODAL: SAVE TO PHONE ALBUM (fallback) ==================== -->
+  <div id="album-save-modal" onclick="closeModal('album-save-modal')" class="fixed inset-0 z-[80] hidden bg-slate-900/90 backdrop-blur-xs overflow-y-auto p-4">
+    <div onclick="event.stopPropagation()" class="max-w-lg w-full mx-auto space-y-3 py-4">
+      <div class="flex items-center justify-between">
+        <div class="text-white text-sm font-bold">📲 保存到手机相册</div>
+        <button type="button" onclick="closeModal('album-save-modal')" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-medium">关闭</button>
+      </div>
+      <button id="album-share-btn" type="button" onclick="sharePendingAlbumFiles()" class="hidden w-full py-3 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-sm font-bold shadow-md">📲 一键存入相册</button>
+      <p id="album-save-tip" class="text-xs text-white/80 leading-relaxed bg-white/10 rounded-xl px-3 py-2"></p>
+      <div id="album-save-grid" class="grid grid-cols-2 gap-2"></div>
+    </div>
   </div>
 
   <!-- Toast -->
@@ -1512,11 +1525,8 @@
     window.closeModal = (id) => document.getElementById(id).classList.add('hidden');
     window.openLightbox = (src, filename = '封面图.png') => {
       document.getElementById('lightbox-img').src = src;
-      const dl = document.getElementById('lightbox-download');
-      if (dl) {
-        dl.href = src;
-        dl.setAttribute('download', filename);
-      }
+      state.lightboxSrc = src;
+      state.lightboxName = String(filename || '配图').replace(/\.[a-z0-9]+$/i, '');
       document.getElementById('lightbox-modal').classList.remove('hidden');
       lucide.createIcons();
     };
@@ -1887,7 +1897,7 @@
                       ${candidates.length ? `
                         <button type="button" onclick="downloadSelectedPostImages('${p.id}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-xhs-600 hover:bg-xhs-700 text-white text-[11px] font-semibold shadow-2xs transition">
                           <i data-lucide="download" class="w-3.5 h-3.5"></i>
-                          <span>下载已勾选 (${selectedCount}/${candidates.length}张)</span>
+                          <span>${IS_MOBILE ? '📲 已勾选存相册' : '下载已勾选'} (${selectedCount}/${candidates.length}张)</span>
                         </button>
                         <button type="button" onclick="toggleSelectAllPostImages('${p.id}')" class="px-2 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-medium transition">
                           ${selectedCount === candidates.length ? '清空勾选' : '全选配图'}
@@ -1936,7 +1946,7 @@
                             </div>
                             <div class="p-1.5 flex items-center justify-between gap-1 bg-white border-t border-slate-100">
                               <span class="text-[10px] font-semibold ${isPrimary ? 'text-xhs-700' : 'text-slate-600'} truncate" title="${esc(item.label)}">${esc(item.label)}</span>
-                              <a href="${esc(item.url)}" download="${esc(dlName)}" class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold" title="单独保存这张图">⬇️保存</a>
+                              <button type="button" onclick="saveImagesToAlbum(['${esc(item.url)}'], '${esc(dlName.replace(/\.jpg$/, ''))}')" class="shrink-0 px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-semibold" title="保存这张图到手机相册">${SAVE_BTN_SHORT}</button>
                             </div>
                           </div>
                         `;
@@ -2947,7 +2957,136 @@
       renderAll();
     };
 
+    // ---------- Save to phone album (iOS share sheet / Android & desktop download / WeChat long-press) ----------
+    const UA = navigator.userAgent || '';
+    const IS_IOS = /iPhone|iPad|iPod/i.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const IS_ANDROID = /Android|HarmonyOS/i.test(UA);
+    const IS_MOBILE = IS_IOS || IS_ANDROID || /Mobile/i.test(UA);
+    const IS_INAPP = /MicroMessenger|Weibo|QQ\/|XHS|xiaohongshu|DingTalk|Lark|Feishu/i.test(UA);
+    const SAVE_BTN_SHORT = IS_MOBILE ? '📲存相册' : '⬇️保存';
+    const SAVE_BTN_LONG = IS_MOBILE ? '📲 存到相册' : '⬇️ 保存原图';
+    const albumFileCache = new Map();
+
+    async function urlToImageFile(url, baseName) {
+      const key = `${url}|${baseName}`;
+      if (albumFileCache.has(key)) return albumFileCache.get(key);
+      const res = await fetch(url, { cache: 'force-cache' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const blob = await res.blob();
+      const type = blob.type && blob.type.startsWith('image/') ? blob.type : 'image/jpeg';
+      const ext = type.includes('png') ? 'png' : type.includes('webp') ? 'webp' : type.includes('gif') ? 'gif' : 'jpg';
+      const file = new File([blob], `${baseName}.${ext}`, { type });
+      albumFileCache.set(key, file);
+      return file;
+    }
+
+    function openAlbumSaveModal(urls, files) {
+      state.pendingAlbumFiles = files && files.length ? files : null;
+      const btn = document.getElementById('album-share-btn');
+      if (btn) {
+        btn.classList.toggle('hidden', !state.pendingAlbumFiles);
+        btn.textContent = `📲 一键存入相册（${urls.length} 张）`;
+      }
+      const tip = document.getElementById('album-save-tip');
+      if (tip) {
+        tip.innerHTML = state.pendingAlbumFiles
+          ? '图片已准备好，点上方按钮，在弹出的菜单里选 <b>「存储图像 / 保存到相册」</b> 即可一次全部存入相册。也可以直接<b>长按下方每张图片</b>保存。'
+          : (IS_INAPP
+            ? '当前在 App 内置浏览器中：请<b>长按下方每张图片 → 「保存图片 / 添加到相册」</b>。想一次存多张，可点右上角「…」→ 用 Safari / 系统浏览器打开工作台。'
+            : '请<b>长按下方每张图片 → 「存储到照片 / 保存图片」</b>，即可直接存入手机相册。');
+      }
+      const grid = document.getElementById('album-save-grid');
+      if (grid) {
+        grid.innerHTML = urls.map((u, i) => `
+          <div class="rounded-xl overflow-hidden bg-white/5 border border-white/15">
+            <img src="${esc(u)}" alt="第${i + 1}张" style="-webkit-touch-callout: default;" class="w-full h-auto block" />
+            <div class="text-center text-[11px] text-white/70 py-1">第 ${i + 1} 张 · 长按保存</div>
+          </div>`).join('');
+      }
+      document.getElementById('album-save-modal').classList.remove('hidden');
+    }
+
+    window.sharePendingAlbumFiles = async () => {
+      const files = state.pendingAlbumFiles;
+      if (!files || !files.length) return;
+      try {
+        await navigator.share({ files });
+        closeModal('album-save-modal');
+        showToast('✅ 已调起系统菜单，选择「存储图像」即存入相册');
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+        showToast('当前浏览器不支持一键存相册，请长按图片保存');
+      }
+    };
+
+    async function downloadFilesToDevice(urls, baseName) {
+      for (let i = 0; i < urls.length; i++) {
+        const name = urls.length > 1 ? `${baseName}_${i + 1}` : baseName;
+        try {
+          const file = await urlToImageFile(urls[i], name);
+          const objUrl = URL.createObjectURL(file);
+          const a = document.createElement('a');
+          a.href = objUrl;
+          a.download = file.name;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+        } catch (err) {
+          showToast(`第 ${i + 1} 张保存失败：${err.message}`);
+        }
+        await new Promise(r => setTimeout(r, 300));
+      }
+    }
+
+    window.saveImagesToAlbum = async (urls, prefix = 'ski') => {
+      const list = Array.from(new Set((urls || []).filter(Boolean)));
+      if (!list.length) return;
+      const baseName = String(prefix || 'ski').replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 60) || 'ski';
+
+      // App in-app browsers (WeChat / XHS etc.): file sharing & downloads are unreliable -> long-press sheet
+      if (IS_INAPP) { openAlbumSaveModal(list, null); return; }
+
+      // iOS (Safari / Chrome): system share sheet offers 「存储图像 / Save Image」 straight into Photos
+      if (IS_IOS && navigator.canShare) {
+        showToast('⏳ 正在准备高清原图…');
+        let files = null;
+        try {
+          files = await Promise.all(list.map((u, i) => urlToImageFile(u, list.length > 1 ? `${baseName}_${i + 1}` : baseName)));
+        } catch (err) {
+          openAlbumSaveModal(list, null);
+          return;
+        }
+        if (navigator.canShare({ files })) {
+          try {
+            await navigator.share({ files });
+            showToast('✅ 在弹出菜单中选择「存储图像」即存入相册');
+          } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            // Usually NotAllowedError (tap gesture expired while fetching): ask for one more tap
+            openAlbumSaveModal(list, files);
+          }
+          return;
+        }
+        openAlbumSaveModal(list, null);
+        return;
+      }
+
+      // Android / HarmonyOS / desktop: real local file download (Android saves to 「Download」 album, visible in 相册)
+      showToast(`⬇️ 正在保存 ${list.length} 张高清原图到本机…`);
+      await downloadFilesToDevice(list, baseName);
+      if (IS_ANDROID) showToast('✅ 已保存到手机「下载 / Download」相册，可在相册直接选图发帖');
+    };
+
+    window.saveLightboxImage = () => {
+      if (state.lightboxSrc) saveImagesToAlbum([state.lightboxSrc], state.lightboxName || '配图');
+    };
+
     function triggerBatchBrowserDownload(urls, prefixName) {
+      return saveImagesToAlbum(urls, prefixName);
+    }
+
+    function _legacyBatchBrowserDownload(urls, prefixName) {
       urls.forEach((url, idx) => {
         setTimeout(() => {
           const a = document.createElement('a');
@@ -2972,7 +3111,6 @@
       }
       const prefix = `${(p.resort || 'ski').replace(/\s+/g, '_')}_${p.date || 'selected'}`;
       triggerBatchBrowserDownload(chosen, prefix);
-      showToast(`⬇️ 正在逐张保存你勾选的 ${chosen.length} 张配图...`);
     };
 
     window.downloadPostGallery = (postId) => window.downloadSelectedPostImages(postId);
@@ -3088,7 +3226,6 @@
       if (!list.length) return;
       const sc = state.lastInsExtract.shortcode || 'ins';
       triggerBatchBrowserDownload(list.map(x => x.url), `INS_${sc}`);
-      showToast(`⬇️ 正在一键下载全部 ${list.length} 张无水印高清原图...`);
     };
 
     function renderInsExtractResult() {
@@ -3110,7 +3247,7 @@
           </div>
           <button type="button" onclick="downloadLastInsExtracted()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-2xs transition">
             <i data-lucide="download" class="w-3.5 h-3.5"></i>
-            <span>⬇️ 一键下载全部高清原图 (${res.images.length}张)</span>
+            <span>${IS_MOBILE ? '📲 全部存入相册' : '⬇️ 一键下载全部高清原图'} (${res.images.length}张)</span>
           </button>
         </div>
         ${res.caption ? `<div class="text-[11px] text-slate-500 bg-white/80 border border-slate-200/80 rounded-xl px-3 py-2 line-clamp-2">原帖文案参考：${esc(res.caption)}</div>` : ''}
@@ -3124,7 +3261,7 @@
                   <span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-semibold">第 ${i + 1} 张${img.width ? ` · ${img.width}px` : ''}</span>
                 </div>
                 <div class="p-2 flex items-center justify-between gap-1">
-                  <a href="${esc(img.url)}" download="${esc(fname)}" class="w-full text-center px-2 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-semibold transition">⬇️ 保存此图</a>
+                  <button type="button" onclick="saveImagesToAlbum(['${esc(img.url)}'], '${esc(fname.replace(/\.jpg$/, ''))}')" class="w-full text-center px-2 py-1 rounded-lg bg-pink-600 hover:bg-pink-700 text-white text-[11px] font-semibold transition">${SAVE_BTN_LONG}</button>
                 </div>
               </div>
             `;
@@ -3241,7 +3378,7 @@
                   </div>
                 ` : ''}
                 <div class="flex items-center justify-between gap-1.5">
-                  <a href="${esc(m.url)}" download="${esc((m.title || 'media') + '.jpg')}" class="flex-1 text-center px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium">⬇️ 下载原图</a>
+                  <button type="button" onclick="saveImagesToAlbum(['${esc(m.url)}'], '${esc(safeTitle)}')" class="flex-1 text-center px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium">${SAVE_BTN_LONG}</button>
                   <button onclick="requestDelete('media', '${esc(m.id)}', '${esc(safeTitle)}')" class="admin-only px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-medium">删除</button>
                 </div>
               </div>
